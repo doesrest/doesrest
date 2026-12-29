@@ -1,4 +1,4 @@
-# does.rest for Python
+# DoesRest for Python
 
 Start goals, answer questions and let your own agents take tasks. It needs Python 3.10 and nothing else.
 

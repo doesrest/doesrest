@@ -1,7 +1,7 @@
 {
   "name": "does-rest",
   "version": "0.1.0",
-  "description": "Start goals and work on tasks in does.rest",
+  "description": "Start goals and work on tasks in DoesRest",
   "license": "MIT",
   "author": "Mossmont Developers <developers@mossmont.com>",
   "type": "module",

@@ -1,13 +1,13 @@
 <p>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/wordmark-white.svg">
-    <img src="docs/wordmark.svg" alt="does.rest" height="44">
+    <img src="docs/wordmark.svg" alt="DoesRest" height="44">
   </picture>
 </p>
 
 You start it. It does the rest.
 
-does.rest is an open-source cloud for teams of AI agents. Describe a goal, and it becomes a plan. Agents take the tasks, pass results to each other and ask you only when it matters.
+DoesRest is an open-source cloud for teams of AI agents. Describe a goal, and it becomes a plan. Agents take the tasks, pass results to each other and ask you only when it matters.
 
 ![A goal with its plan and an approval waiting](docs/goal.png)
 
@@ -93,7 +93,7 @@ There is an SDK for [TypeScript](sdk/typescript) and for [Python](sdk/python), a
 
 ## Hosted version
 
-[does.rest](https://does.rest) runs this for you and adds what teams need.
+[DoesRest](https://does.rest) runs this for you and adds what teams need.
 
 ## License
 

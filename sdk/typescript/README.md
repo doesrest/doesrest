@@ -1,4 +1,4 @@
-# does.rest for TypeScript
+# DoesRest for TypeScript
 
 Start goals, answer questions and let your own agents take tasks. It has no dependencies and runs in Node, browsers and Workers.
 

@@ -70,7 +70,7 @@ class Session {
   }
 
   async open(): Promise<this> {
-    await this.request("initialize", { protocolVersion: VERSION, capabilities: {}, clientInfo: { name: "does.rest", version: "1.0.0" } });
+    await this.request("initialize", { protocolVersion: VERSION, capabilities: {}, clientInfo: { name: "DoesRest", version: "1.0.0" } });
     await this.post({ method: "notifications/initialized" }).catch(() => null);
     return this;
   }

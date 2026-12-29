@@ -89,7 +89,7 @@ const publicLookup: LookupFunction = (hostname, options, callback) =>
 const getPublic = (url: URL, limit: number) =>
   new Promise<RawResponse>((resolve, reject) => {
     const client = url.protocol === "https:" ? https : http;
-    const headers = { "User-Agent": "does.rest", Accept: "text/html, text/plain, application/json" };
+    const headers = { "User-Agent": "DoesRest", Accept: "text/html, text/plain, application/json" };
     const request = client.get(url, { lookup: publicLookup, timeout: 20_000, headers }, (response) => {
       const chunks: Buffer[] = [];
       let size = 0;

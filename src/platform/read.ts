@@ -28,7 +28,7 @@ export async function readPublic(get: Get, address: string, limit: number): Prom
 }
 
 export async function getWithFetch(url: URL, limit: number): Promise<RawResponse> {
-  const response = await fetch(url, { redirect: "manual", signal: AbortSignal.timeout(20_000), headers: { "User-Agent": "does.rest", Accept: "text/html, text/plain, application/json" } });
+  const response = await fetch(url, { redirect: "manual", signal: AbortSignal.timeout(20_000), headers: { "User-Agent": "DoesRest", Accept: "text/html, text/plain, application/json" } });
   const reader = response.body?.pipeThrough(new TextDecoderStream()).getReader();
   let body = "";
   while (reader && body.length < limit) {
