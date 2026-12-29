@@ -4,6 +4,7 @@ export const product = {
   name: "DoesRest",
   slug: "doesrest",
   tagline: "You start it. It does the rest.",
+  scripts: [] as string[],
   waitingAt: "/inbox",
   navigation: [
     { label: "Goals", href: "/goals", icon: "target", also: "/tasks" },

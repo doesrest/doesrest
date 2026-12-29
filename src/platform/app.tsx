@@ -18,6 +18,7 @@ interface Parts {
   api: Action[];
   tools: Action[];
   open?: Hono<App>;
+  machine?: Hono<App>;
   pages: Hono<App>[];
   waiting?(space: Space): Promise<number>;
 }
@@ -39,7 +40,7 @@ function answerProblem(c: Ctx, status: ContentfulStatusCode, message: string, fi
   );
 }
 
-export function createServer({ access, api, tools, open, pages, waiting = async () => 0 }: Parts): Hono<App> {
+export function createServer({ access, api, tools, open, machine, pages, waiting = async () => 0 }: Parts): Hono<App> {
   const app = new Hono<App>();
   const openToAgents = new Set(tools.map(({ name }) => name));
 
@@ -87,6 +88,7 @@ export function createServer({ access, api, tools, open, pages, waiting = async 
   app.use("/mcp", withKey);
   app.all("/mcp", (c) => serveMcp(c, product.name, product.agentGuide, tools));
   mountApi(app, api, openToAgents);
+  if (machine) app.route("/v1", machine);
 
   if (open) app.route("/", open);
   app.route("/", access.routes);

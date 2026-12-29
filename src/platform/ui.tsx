@@ -36,6 +36,7 @@ export const Page = ({ title, shell = "app", path = "", waiting = 0, frame, chil
       <link rel="preload" href="/fonts/manrope.woff2" as="font" type="font/woff2" crossorigin="" />
       <link rel="stylesheet" href="/app.css" />
       <script src="/app.js" type="module" />
+      {product.scripts.map((src) => <script src={src} type="module" />)}
     </head>
     <body class={shell}>
       <a class="skip" href="#content">Skip to content</a>
@@ -58,16 +59,28 @@ const SignOut = () => (
 const Sidebar = ({ path, waiting, frame }: { path: string; waiting: number; frame?: Frame }) => (
   <aside class="sidebar">
     <Wordmark />
-    <nav aria-label="Main">
-      {[...product.navigation, ...(frame?.links ?? [])].map(({ label, href, icon, also = href }) => (
-        <a href={href} aria-current={path.startsWith(href) || path.startsWith(also) ? "page" : undefined}>
-          <Icon name={icon} size={20} />
-          <span>{label}</span>
-          {href === product.waitingAt && waiting > 0 && <b class="count">{waiting}</b>}
-        </a>
-      ))}
-    </nav>
-    <div class="sidebar-end">{frame?.footer ?? <SignOut />}</div>
+    {waiting > 0 && (
+      <a class="waiting-link" href={product.waitingAt} aria-label={`${waiting} waiting for you`}>
+        <Icon name={product.navigation.find(({ href }) => href === product.waitingAt)!.icon} size={20} />
+        <b class="count">{waiting}</b>
+      </a>
+    )}
+    <button class="menu-button" type="button" aria-label="Menu" aria-controls="menu" aria-expanded="false">
+      <Icon name="menu" size={22} />
+      <Icon name="x" size={22} />
+    </button>
+    <div class="menu" id="menu">
+      <nav aria-label="Main">
+        {[...product.navigation, ...(frame?.links ?? [])].map(({ label, href, icon, also = href }) => (
+          <a href={href} aria-current={path.startsWith(href) || path.startsWith(also) ? "page" : undefined}>
+            <Icon name={icon} size={20} />
+            <span>{label}</span>
+            {href === product.waitingAt && waiting > 0 && <b class="count">{waiting}</b>}
+          </a>
+        ))}
+      </nav>
+      <div class="sidebar-end">{frame?.footer ?? <SignOut />}</div>
+    </div>
   </aside>
 );
 
@@ -172,6 +185,19 @@ export const Segments = ({ tones, label }: { tones: Tone[]; label: string }) => 
   </span>
 );
 
+const METER_PARTS = 24;
+
+export const Meter = ({ value, max, label }: { value: number; max: number; label: string }) => {
+  const share = max > 0 ? Math.min(value / max, 1) : 1;
+  const filled = Math.ceil(share * METER_PARTS);
+  const tone = share >= 1 ? "bad" : share >= 0.8 ? "waiting" : "good";
+  return (
+    <span class="segments wide" role="meter" aria-label={label} aria-valuenow={value} aria-valuemin={0} aria-valuemax={max}>
+      {Array.from({ length: METER_PARTS }, (_, index) => <i class={index < filled ? tone : ""} />)}
+    </span>
+  );
+};
+
 export const Button = ({ action, label, icon, kind = "", confirm, values = {} }: { action: string; label: string; icon?: IconName; kind?: string; confirm?: string; values?: Record<string, string> }) => (
   <form method="post" action={action} data-confirm={confirm}>
     {Object.entries(values).map(([name, value]) => <input type="hidden" name={name} value={value} />)}
@@ -182,10 +208,10 @@ export const Button = ({ action, label, icon, kind = "", confirm, values = {} }:
   </form>
 );
 
-export const Composer = ({ action, name, placeholder, ideas = [], button, children }: PropsWithChildren<{ action: string; name: string; placeholder: string; ideas?: string[]; button: string }>) => (
+export const Composer = ({ action, name, placeholder, ideas = [], button, max = 12_000, children }: PropsWithChildren<{ action: string; name: string; placeholder: string; ideas?: string[]; button: string; max?: number }>) => (
   <form method="post" action={action} class="composer" data-draft={action}>
     <div class="box">
-      <textarea name={name} rows={3} required maxlength={12_000} aria-label={placeholder} placeholder={placeholder} />
+      <textarea name={name} rows={3} required maxlength={max} aria-label={placeholder} placeholder={placeholder} />
       <div class="bar">
         {children}
         <button class="send" aria-label={button} title={button}>

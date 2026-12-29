@@ -86,6 +86,19 @@ document.addEventListener("submit", (event) => {
   submit(event.target, event.submitter);
 });
 
+function toggleMenu(open) {
+  const sidebar = document.querySelector(".sidebar");
+  if (!sidebar) return;
+  sidebar.classList.toggle("open", open);
+  sidebar.querySelector(".menu-button").setAttribute("aria-expanded", String(open));
+}
+
+document.addEventListener("click", ({ target }) => {
+  const isOpen = document.querySelector(".sidebar.open");
+  if (target.closest(".menu-button")) toggleMenu(!isOpen);
+  else if (isOpen && !target.closest(".sidebar")) toggleMenu(false);
+});
+
 document.addEventListener("click", async (event) => {
   const button = event.target.closest("button");
   if (!button) return;
@@ -125,6 +138,7 @@ document.addEventListener("change", ({ target }) => {
 });
 
 document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") toggleMenu(false);
   if (event.key === "Enter" && !event.shiftKey && !event.isComposing && event.target.matches(".composer textarea") && matchMedia("(hover: hover)").matches) {
     event.preventDefault();
     event.target.form.requestSubmit(event.target.form.querySelector(".send"));
@@ -151,6 +165,16 @@ function prepare(root) {
 
 const isBusy = (region) => region.contains(document.activeElement) && document.activeElement.matches("input, textarea, select, button, summary");
 
+function refreshMenu(page) {
+  const next = page.querySelector(".sidebar");
+  const sidebar = document.querySelector(".sidebar");
+  if (!next || !sidebar || sidebar.classList.contains("open")) return;
+  sidebar.querySelector("nav").replaceWith(next.querySelector("nav"));
+  sidebar.querySelector(".waiting-link")?.remove();
+  const waiting = next.querySelector(".waiting-link");
+  if (waiting) sidebar.querySelector(".menu-button").before(waiting);
+}
+
 async function refresh() {
   const region = document.querySelector("[data-live]");
   if (region && !document.hidden && !isBusy(region) && !region.querySelector("details[open]")) {
@@ -160,8 +184,7 @@ async function refresh() {
       const next = page.querySelector("[data-live]");
       if (next) prepare(next);
       if (next && !isBusy(region) && next.outerHTML !== region.outerHTML) region.replaceWith(next);
-      const count = page.querySelector(".sidebar nav");
-      if (count) document.querySelector(".sidebar nav")?.replaceWith(count);
+      refreshMenu(page);
     }
   }
   schedule();
