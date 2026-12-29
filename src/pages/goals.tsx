@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { flag, list, optional, text } from "../platform/fields";
 import { Markdown } from "../platform/markdown";
+import { goTo, readForm, show } from "../platform/page";
 import type { App } from "../platform/space";
 import { Button, Card, Composer, Copy, Empty, Head, Icon, IconButton, IconLink, Orb, Segments, Time } from "../platform/ui";
 import { listAgents, listTeam } from "../work/agents";
@@ -11,7 +12,7 @@ import { listQuestions } from "../work/inbox";
 import { listModels } from "../work/models";
 import type { Agent, Goal, Step, Task, ToolCall } from "../work/types";
 import { QuestionCard } from "./inbox";
-import { GoalBadge, GoalDot, goTo, readForm, show, TaskBadge, TaskDot, taskTone } from "./shared";
+import { GoalBadge, GoalDot, TaskBadge, TaskDot, taskTone } from "./status";
 
 const IDEAS = [
   "Compare three project management tools for a team of five and recommend one",

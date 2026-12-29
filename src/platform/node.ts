@@ -11,7 +11,9 @@ import { DatabaseSync, type StatementSync } from "node:sqlite";
 import { isPrivateAddress } from "./address";
 import { randomText } from "./crypto";
 import { Problem } from "./fields";
+import { notifier } from "./notify";
 import { readPublic, type RawResponse } from "./read";
+import { accessKeySignIn, type Access } from "./session";
 import type { App, Services } from "./space";
 import { Store, type Database, type Statement, type Value } from "./store";
 
@@ -123,13 +125,14 @@ function readOrCreate(file: string, create: () => string): string {
 }
 
 export interface NodeApp {
-  createApp(options: { accessKey: string }): Hono<App>;
+  createApp(access: Access): Hono<App>;
   work(services: Services): Promise<void>;
+  extras?: Partial<Services>;
 }
 
 const POLL_INTERVAL = 5_000;
 
-export function startServer({ createApp, work }: NodeApp, root: string) {
+export function startServer({ createApp, work, extras }: NodeApp, root: string) {
   const { PORT = "3000", DATA_DIR = join(root, "data"), APP_URL = `http://localhost:${PORT}` } = process.env;
   mkdirSync(DATA_DIR, { recursive: true });
 
@@ -153,17 +156,21 @@ export function startServer({ createApp, work }: NodeApp, root: string) {
     running = false;
   };
 
+  const url = APP_URL.replace(/\/$/, "");
   const services: Services = {
     store: new Store(database),
     secret,
-    url: APP_URL.replace(/\/$/, ""),
+    url,
     privateNetwork: true,
     wake: async () => void setImmediate(wake),
     readPublic: (url, limit) => readPublic(getPublic, url, limit),
     spend: async () => {},
+    admit: async () => {},
+    tell: notifier(process.env.NOTIFY_URL, url),
+    ...extras,
   };
 
-  const app = createApp({ accessKey });
+  const app = createApp(accessKeySignIn(accessKey));
   const publicFolder = join(root, "public");
   const files = new Hono().use(serveStatic({ root: publicFolder }));
   const server = serve({

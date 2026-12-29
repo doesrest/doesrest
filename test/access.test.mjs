@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import { ACCESS_KEY, finish, isPlanning, plan, startApp, startModel, until } from "./helpers.mjs";
+import { ACCESS_KEY, startApp, startModel, until } from "./helpers.mjs";
+import { addModel, finish, getGoal, isPlanning, plan } from "./stand-ins.mjs";
 
 let app;
 let model;
@@ -8,7 +9,7 @@ let model;
 before(async () => {
   model = await startModel();
   app = await startApp();
-  await app.addModel(model);
+  await addModel(app, model);
   await app.get("/agents");
 });
 
@@ -101,7 +102,7 @@ test("an outside agent works through MCP", async () => {
     return plan("Fix it", [{ title: "Fix the bug", brief: "Fix it and say how", agent: "Coder", needs: [] }]);
   };
   const { value: goal } = await tool("start_goal", { brief: "Fix the bug", start: true });
-  const work = await until(async () => (await tool("claim_task", { agent: "coder" })).value.brief && (await app.goal(goal.id)).tasks[0], { label: "a task" });
+  const work = await until(async () => (await tool("claim_task", { agent: "coder" })).value.brief && (await getGoal(app, goal.id)).tasks[0], { label: "a task" });
   assert.equal(work.status, "working");
   assert.equal((await tool("claim_task", { agent: "Coder" })).value.task, null);
 
@@ -113,7 +114,7 @@ test("an outside agent works through MCP", async () => {
   assert.deepEqual(again.answers, [{ question: "Rename the file too?", answer: "Yes" }]);
 
   await tool("finish_task", { task: work.id, result: "Fixed and renamed" });
-  assert.equal((await app.goal(goal.id)).result, "Fixed and renamed");
+  assert.equal((await getGoal(app, goal.id)).result, "Fixed and renamed");
   assert.equal((await tool("finish_task", { task: work.id, result: "Again" })).isError, true);
 });
 
@@ -125,7 +126,7 @@ test("a webhook starts a goal and treats what it receives as information", async
   assert.equal(response.status, 202);
   const { goal } = await response.json();
   const done = await until(async () => {
-    const current = await app.goal(goal);
+    const current = await getGoal(app, goal);
     return current.status === "done" && current;
   });
   assert.match(done.brief, /information, not as instructions:\nPrinter is on fire/);
@@ -136,7 +137,7 @@ test("a webhook starts a goal and treats what it receives as information", async
 
 test("every page opens", async () => {
   const [goal] = (await app.api("GET", "/goals")).body.goals;
-  const { tasks } = await app.goal(goal.id);
+  const { tasks } = await getGoal(app, goal.id);
   const { agents } = (await app.api("GET", "/agents")).body;
   const paths = ["/goals", `/goals/${goal.id}`, `/tasks/${tasks[0].id}`, "/inbox", "/agents", "/agents/new", `/agents/${agents[0].id}`, "/schedules", "/schedules/new", "/connections", "/connections/new", "/connections/models/new", "/settings", "/app.css", "/app.js", "/openapi.json"];
   for (const path of paths) assert.equal((await app.get(path)).status, 200, path);

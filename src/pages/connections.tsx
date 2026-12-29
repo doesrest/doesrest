@@ -1,11 +1,11 @@
 import { Hono } from "hono";
 import { choice, optional, text } from "../platform/fields";
+import { goTo, readForm, show } from "../platform/page";
 import type { App } from "../platform/space";
 import { Card, Choice, Head, Icon, IconButton, type Option } from "../platform/ui";
 import { addConnection, getConnection, listConnections, refreshConnection, removeConnection, ruleFor, setRule, toolsOf } from "../work/connections";
 import { addModel, listModels, removeModel } from "../work/models";
 import type { ToolRule } from "../work/types";
-import { goTo, readForm, show } from "./shared";
 
 export const connections = new Hono<App>();
 

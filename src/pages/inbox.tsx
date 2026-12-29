@@ -1,11 +1,11 @@
 import { Hono } from "hono";
 import { text } from "../platform/fields";
+import { goTo, readForm, show } from "../platform/page";
 import type { App } from "../platform/space";
 import type { IconName } from "../platform/icons";
 import { Card, Dot, Empty, Head, Icon, IconLink, Time, type Tone } from "../platform/ui";
 import { answerQuestion, listQuestions } from "../work/inbox";
 import type { Question, QuestionKind } from "../work/types";
-import { goTo, readForm, show } from "./shared";
 
 export const inbox = new Hono<App>();
 

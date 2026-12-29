@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { after, before, test } from "node:test";
 import { promisify } from "node:util";
-import { finish, importSource, isPlanning, plan, startApp, startModel } from "./helpers.mjs";
+import { importSource, startApp, startModel } from "./helpers.mjs";
+import { addModel, finish, isPlanning, plan } from "./stand-ins.mjs";
 
 const { DoesRest, DoesRestError } = await importSource("sdk/typescript/src/index.ts");
 
@@ -13,7 +14,7 @@ before(async () => {
   model = await startModel();
   model.reply = (body) => (isPlanning(body) ? plan("Greet", [{ title: "Greet", brief: "Say hello", agent: "Scout", needs: [] }]) : finish("Hello"));
   app = await startApp();
-  await app.addModel(model);
+  await addModel(app, model);
   await app.get("/agents");
 });
 

@@ -9,7 +9,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 export const ON_WORKERS = process.env.TARGET === "workers";
 export const ACCESS_KEY = "test-access-key-that-is-long-enough";
 
-async function listen(handler) {
+export async function listen(handler) {
   const server = createServer(async (request, response) => {
     const chunks = [];
     for await (const chunk of request) chunks.push(chunk);
@@ -35,40 +35,27 @@ export async function startModel() {
   return Object.assign(model, server);
 }
 
-export async function startTools(tools) {
-  const calls = [];
-  const server = await listen(async ({ request, body }) => {
-    if (body.id === undefined) return { status: 202 };
-    const reply = (result) => ({ body: { jsonrpc: "2.0", id: body.id, result }, headers: { "Mcp-Session-Id": "session-1" } });
-    if (body.method === "initialize") return reply({ protocolVersion: "2025-11-25", capabilities: { tools: {} }, serverInfo: { name: "tools", version: "1" } });
-    if (body.method === "tools/list") return reply({ tools: Object.keys(tools).map((name) => ({ name, description: `Runs ${name}`, inputSchema: { type: "object" } })) });
-    calls.push({ name: body.params.name, input: body.params.arguments, token: request.headers.authorization, session: request.headers["mcp-session-id"] });
-    return reply({ content: [{ type: "text", text: await tools[body.params.name](body.params.arguments) }] });
-  });
-  return Object.assign({ calls }, server);
-}
-
-function startServer(folder, port, url) {
+function startServer(folder, port, url, env) {
   return spawn(process.execPath, ["dist/server.js"], {
-    env: { PATH: process.env.PATH, PORT: String(port), DATA_DIR: folder, APP_URL: url, ACCESS_KEY, NODE_NO_WARNINGS: "1" },
+    env: { PATH: process.env.PATH, PORT: String(port), DATA_DIR: folder, APP_URL: url, ACCESS_KEY, NODE_NO_WARNINGS: "1", ...env },
     stdio: ["ignore", "ignore", "inherit"],
     detached: true,
   });
 }
 
-function startWorker(folder, port, url) {
+function startWorker(folder, port, url, env) {
   const wrangler = join("node_modules", ".bin", "wrangler");
   execFileSync(wrangler, ["d1", "migrations", "apply", "DB", "--local", "--persist-to", folder], { stdio: "ignore" });
-  const values = { APP_URL: url, APP_SECRET: "test-secret-that-is-long-enough", ACCESS_KEY, ALLOW_PRIVATE_ADDRESSES: "yes" };
+  const values = { APP_URL: url, APP_SECRET: "test-secret-that-is-long-enough", ACCESS_KEY, ALLOW_PRIVATE_ADDRESSES: "yes", ...env };
   const variables = Object.entries(values).flatMap(([name, value]) => ["--var", `${name}:${value}`]);
   return spawn(wrangler, ["dev", "--port", String(port), "--ip", "127.0.0.1", "--persist-to", folder, "--inspector-port", "0", ...variables], { stdio: "ignore", detached: true });
 }
 
-export async function startApp({ data } = {}) {
-  const folder = data ?? (await mkdtemp(join(tmpdir(), "rest-")));
+export async function startApp({ data, env = {} } = {}) {
+  const folder = data ?? (await mkdtemp(join(tmpdir(), "app-")));
   const port = 20_000 + Math.floor(Math.random() * 30_000);
   const url = `http://127.0.0.1:${port}`;
-  const child = ON_WORKERS ? startWorker(folder, port, url) : startServer(folder, port, url);
+  const child = ON_WORKERS ? startWorker(folder, port, url, env) : startServer(folder, port, url, env);
   await until(async () => (await fetch(`${url}/health`).catch(() => null))?.ok, { timeout: 60_000, label: "the app to start" });
 
   const login = await fetch(`${url}/login`, { method: "POST", redirect: "manual", headers: { Origin: url }, body: new URLSearchParams({ key: ACCESS_KEY }) });
@@ -107,8 +94,6 @@ export async function startApp({ data } = {}) {
       });
       return response.json();
     },
-    addModel: (model) => app.post("/connections/models", { name: "Fake", api: "openai", url: model.url, model: "fake-1", key: "model-key" }),
-    goal: async (id) => (await app.api("GET", `/goals/${id}`)).body,
   };
   app.key = await app.createKey();
   return app;
@@ -123,14 +108,6 @@ export async function until(check, { timeout = 15_000, label = "condition" } = {
   }
   throw new Error(`Timed out waiting for ${label}`);
 }
-
-export const plan = (title, tasks) => ({ text: JSON.stringify({ title, tasks }) });
-
-export const finish = (result) => ({ calls: [{ name: "finish", input: { result } }] });
-
-export const isPlanning = (body) => body.messages[0].content.startsWith("You plan work");
-
-export const lastMessage = (body) => body.messages.at(-1).content;
 
 export async function importSource(path) {
   const { outputFiles } = await build({ entryPoints: [path], bundle: true, format: "esm", platform: "node", write: false });

@@ -70,19 +70,19 @@ export async function finishWork(space: Space, id: string, result: string) {
     result, Date.now(), id,
   );
   if (!finished) throw new Problem(409, "Claim this task first.");
-  await advance(space.store, task.goal_id);
+  await advance(space, task.goal_id);
   await space.wake();
 }
 
 export async function failWork(space: Space, id: string, reason: string) {
   const task = await getOwnWork(space, id);
   await space.store.run("UPDATE tasks SET status = 'failed', problem = ?, lease = NULL, lease_until = NULL WHERE id = ? AND status = 'working'", reason, id);
-  await ask(space.store, { workspace: space.workspace, goal: task.goal_id, task: id, kind: "failure", title: `“${task.title}” couldn’t be finished`, detail: reason });
+  await ask(space, { workspace: space.workspace, goal: task.goal_id, task: id, kind: "failure", title: `“${task.title}” couldn’t be finished`, detail: reason });
 }
 
 export async function askFromOutside(space: Space, id: string, question: string, options: string[]) {
   const task = await getOwnWork(space, id);
-  const asked = await ask(space.store, { workspace: space.workspace, goal: task.goal_id, task: id, kind: "question", title: question, options });
+  const asked = await ask(space, { workspace: space.workspace, goal: task.goal_id, task: id, kind: "question", title: question, options });
   await space.store.run("UPDATE tasks SET status = 'asking', lease = NULL, lease_until = NULL WHERE id = ? AND status = 'working'", id);
   return asked;
 }

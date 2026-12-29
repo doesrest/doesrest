@@ -1,11 +1,11 @@
 import { Hono } from "hono";
 import { choice, optional, text } from "../platform/fields";
+import { goTo, readForm, show } from "../platform/page";
 import type { App } from "../platform/space";
 import { Badge, Choice, Head, Icon, IconButton, Orb, Snippet, type Option } from "../platform/ui";
 import { addAgent, editAgent, ensureAgents, getAgent, removeAgent } from "../work/agents";
 import { listModels } from "../work/models";
 import type { Agent, Model } from "../work/types";
-import { goTo, readForm, show } from "./shared";
 
 export const agents = new Hono<App>();
 

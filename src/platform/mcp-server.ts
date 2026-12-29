@@ -20,6 +20,8 @@ const toTool = ({ name, title, description, fields, method, destructive }: Actio
 
 async function callTool(c: Ctx, action: Action, input: unknown) {
   try {
+    const { workspace, actor } = c.get("space");
+    await c.get("services").admit(workspace, actor, action.name, action.method !== "get");
     const result = await action.run(c.get("space"), parseFields(action.fields, isObject(input) ? input : {}));
     return { content: [{ type: "text", text: JSON.stringify(result) }], isError: false };
   } catch (error) {

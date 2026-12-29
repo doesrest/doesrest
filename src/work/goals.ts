@@ -107,7 +107,7 @@ export async function savePlan(store: Store, goal: Goal, title: string, plan: Pl
   ]);
 }
 
-export async function advance(store: Store, goalId: string) {
+export async function advance({ store, tell }: Services, goalId: string) {
   const goal = await store.first<Goal>("SELECT * FROM goals WHERE id = ?", goalId);
   if (goal?.status !== "running") return;
 
@@ -122,7 +122,8 @@ export async function advance(store: Store, goalId: string) {
     .filter((task) => !needed.has(task.id) && task.result)
     .map((task) => task.result)
     .join("\n\n");
-  await store.run("UPDATE goals SET status = 'done', result = ?, finished_at = ? WHERE id = ? AND status = 'running'", result, Date.now(), goalId);
+  const finished = await store.run("UPDATE goals SET status = 'done', result = ?, finished_at = ? WHERE id = ? AND status = 'running'", result, Date.now(), goalId);
+  if (finished) await tell(goal.workspace, { type: "goal.done", title: `Done: ${goal.title}`, detail: shorten(result, 400), path: `/goals/${goalId}`, subject: goalId });
 }
 
 export async function startGoal(space: Space, id: string): Promise<Goal> {
@@ -131,7 +132,7 @@ export async function startGoal(space: Space, id: string): Promise<Goal> {
   if (!(await listTasks(space.store, id)).length) throw new Problem(409, "Add a task first.");
   await space.store.run("UPDATE goals SET status = 'running', started_at = coalesce(started_at, ?), problem = NULL WHERE id = ?", Date.now(), id);
   await space.store.run("UPDATE questions SET answer = 'Continued', answered_by = ?, answered_at = ? WHERE goal_id = ? AND kind = 'limit' AND answered_at IS NULL", space.actor, Date.now(), id);
-  await advance(space.store, id);
+  await advance(space, id);
   await space.wake();
   return getGoal(space, id);
 }
@@ -195,7 +196,7 @@ export async function addTask(space: Space, goalId: string, { title, brief, agen
     "INSERT INTO tasks (id, workspace, goal_id, position, title, brief, agent_id, needs, status, created_at) VALUES (?, ?, ?, (SELECT coalesce(max(position), -1) + 1 FROM tasks WHERE goal_id = ?), ?, ?, ?, ?, 'waiting', ?)",
     id, space.workspace, goalId, goalId, title, brief, agent, JSON.stringify(needs), Date.now(),
   );
-  await advance(space.store, goalId);
+  await advance(space, goalId);
   await space.wake();
   return getTask(space, id);
 }
@@ -251,7 +252,7 @@ export async function retryTask(space: Space, id: string): Promise<Task> {
     ]),
     space.store.query("UPDATE goals SET status = 'running', result = NULL, finished_at = NULL WHERE id = ?", goal.id),
   ]);
-  await advance(space.store, goal.id);
+  await advance(space, goal.id);
   await space.wake();
   return getTask(space, id);
 }
@@ -260,7 +261,7 @@ export async function skipTask(space: Space, id: string): Promise<Task> {
   const task = await getTask(space, id);
   if (task.status === "done" || task.status === "skipped") throw new Problem(409, "This task is already finished.");
   await space.store.batch([space.store.query("UPDATE tasks SET status = 'skipped', lease = NULL, finished_at = ? WHERE id = ?", Date.now(), id), closeQuestions(space, id, "Skipped")]);
-  await advance(space.store, task.goal_id);
+  await advance(space, task.goal_id);
   await space.wake();
   return getTask(space, id);
 }

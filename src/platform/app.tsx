@@ -9,7 +9,8 @@ import { Problem } from "./fields";
 import { findKey } from "./keys";
 import { serveMcp } from "./mcp-server";
 import type { Access } from "./session";
-import type { App, Ctx } from "./space";
+import { settings } from "./settings";
+import type { App, Ctx, Space } from "./space";
 import { Empty, Page } from "./ui";
 
 interface Parts {
@@ -17,7 +18,8 @@ interface Parts {
   api: Action[];
   tools: Action[];
   open?: Hono<App>;
-  pages: Hono<App>;
+  pages: Hono<App>[];
+  waiting?(space: Space): Promise<number>;
 }
 
 const MAX_BODY = 1_000_000;
@@ -37,7 +39,7 @@ function answerProblem(c: Ctx, status: ContentfulStatusCode, message: string, fi
   );
 }
 
-export function createServer({ access, api, tools, open, pages }: Parts): Hono<App> {
+export function createServer({ access, api, tools, open, pages, waiting = async () => 0 }: Parts): Hono<App> {
   const app = new Hono<App>();
   const openToAgents = new Set(tools.map(({ name }) => name));
 
@@ -93,9 +95,10 @@ export function createServer({ access, api, tools, open, pages }: Parts): Hono<A
     const member = await access.identify(c);
     if (!member) return c.redirect("/login");
     c.set("space", { ...c.get("services"), workspace: member.workspace, actor: member.name });
+    c.set("waiting", waiting);
     await next();
   });
-  app.route("/", pages);
+  for (const part of [...pages, settings]) app.route("/", part);
 
   app.notFound((c) => answerProblem(c, 404, "This page doesn’t exist."));
   app.onError((error, c) => {

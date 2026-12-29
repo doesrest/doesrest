@@ -32,6 +32,7 @@ export function mountApi(app: Hono<App>, actions: Action[], openToAgents: Set<st
   for (const { name, method, path, fields, run } of actions) {
     app.on(method.toUpperCase(), `/v1${path}`, async (c) => {
       if (c.get("scope") === "agent" && !openToAgents.has(name)) throw new Problem(403, "An agent’s key can’t do this. Use a full key.");
+      await c.get("services").admit(c.get("space").workspace, c.get("space").actor, name, method !== "get");
       const values = { ...c.req.query(), ...(await readBody(c)), ...c.req.param() };
       const result = await run(c.get("space"), parseFields(fields, values));
       return c.json(result as object, method === "post" ? 201 : 200);

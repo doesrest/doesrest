@@ -1,9 +1,10 @@
 import { Hono } from "hono";
-import { choice, text } from "../platform/fields";
-import { addKey, listKeys, removeKey } from "../platform/keys";
-import type { App } from "../platform/space";
-import { Badge, Card, Choice, Head, IconButton, Snippet, Time, type Option } from "../platform/ui";
-import { goTo, readForm, show } from "./shared";
+import { product } from "../product";
+import { choice, text } from "./fields";
+import { addKey, listKeys, removeKey } from "./keys";
+import { goTo, readForm, show } from "./page";
+import type { App } from "./space";
+import { Badge, Card, Choice, Head, IconButton, Snippet, Time, type Option } from "./ui";
 
 export const settings = new Hono<App>();
 
@@ -38,13 +39,13 @@ settings.get("/settings", async (c) => {
           <label>Name<input name="name" required maxlength={60} placeholder="Laptop" /></label>
           <div>
             <Choice name="scope" label="For" options={SCOPES} />
-            <small class="muted">An agent’s key can’t answer questions or approve tools.</small>
+            <small class="muted">{product.agentLimit}</small>
           </div>
           <button class="button">Create key</button>
         </form>
       </Card>
       <Snippet title="MCP address" value={`${space.url}/mcp`} />
-      <Snippet title="API" value={`curl ${space.url}/v1/goals \\\n  -H "Authorization: Bearer YOUR_KEY" \\\n  -H "Content-Type: application/json" \\\n  -d '{"brief": "Summarize this week’s changes", "start": true}'`} />
+      <Snippet title="API" value={`curl ${space.url}/v1${product.example.path} \\\n  -H "Authorization: Bearer YOUR_KEY" \\\n  -H "Content-Type: application/json" \\\n  -d '${JSON.stringify(product.example.body)}'`} />
       <p class="muted small">The full API description is at <a href="/openapi.json">/openapi.json</a>.</p>
     </div>,
   );
@@ -60,7 +61,7 @@ settings.post("/settings/keys", async (c) => {
     <div class="narrow">
       <Head title="Your new key" lead="Copy it now, because it’s shown only once." back={{ label: "Settings", href: "/settings" }} />
       <Snippet title={name} value={value} />
-      <Snippet title="Any MCP client" value={JSON.stringify({ mcpServers: { "does-rest": { type: "http", url: `${space.url}/mcp`, headers: { Authorization: `Bearer ${value}` } } } }, null, 2)} />
+      <Snippet title="Any MCP client" value={JSON.stringify({ mcpServers: { [product.slug]: { type: "http", url: `${space.url}/mcp`, headers: { Authorization: `Bearer ${value}` } } } }, null, 2)} />
     </div>,
   );
 });

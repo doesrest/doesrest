@@ -1,10 +1,10 @@
 import { Hono } from "hono";
 import { choice, flag, number, optional, Problem, text } from "../platform/fields";
+import { goTo, readForm, show } from "../platform/page";
 import type { App } from "../platform/space";
 import { Badge, Button, Card, Choice, Empty, Head, Icon, IconButton, Snippet, Time, type Option } from "../platform/ui";
 import { addSchedule, DAY_NAMES, describeTiming, listSchedules, receiveWebhook, removeSchedule, runScheduleNow, toggleSchedule, type Timing } from "../work/schedules";
 import type { Schedule } from "../work/types";
-import { goTo, readForm, show } from "./shared";
 
 export const schedules = new Hono<App>();
 export const webhooks = new Hono<App>();

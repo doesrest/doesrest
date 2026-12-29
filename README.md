@@ -73,6 +73,7 @@ You sign in with `ACCESS_KEY`.
 | `ACCESS_KEY` | Signs you in | Created on the first start |
 | `APP_SECRET` | Protects sessions and stored keys | Created on the first start |
 | `DATA_DIR` | Where the database lives | `./data` |
+| `NOTIFY_URL` | A web address that hears about new questions, such as a Slack or Discord webhook | No notifications |
 | `PORT` | The port to listen on | `3000` |
 
 Keep `APP_SECRET` safe. Without it, stored model keys and tokens can’t be read again.

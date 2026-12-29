@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { after, before, test } from "node:test";
-import { ON_WORKERS, finish, isPlanning, lastMessage, plan, startApp, startModel, startTools, until } from "./helpers.mjs";
+import { ON_WORKERS, startApp, startModel, until } from "./helpers.mjs";
+import { addModel, finish, getGoal, isPlanning, lastMessage, plan, startTools } from "./stand-ins.mjs";
 
 let app;
 let model;
@@ -9,7 +10,7 @@ let model;
 before(async () => {
   model = await startModel();
   app = await startApp();
-  const added = await app.addModel(model);
+  const added = await addModel(app, model);
   assert.equal(added.status, 303);
 });
 
@@ -23,7 +24,7 @@ const start = async (brief, extra = {}) => (await app.api("POST", "/goals", { br
 const waitFor = (id, status) =>
   until(
     async () => {
-      const goal = await app.goal(id);
+      const goal = await getGoal(app, id);
       return goal.status === status && goal;
     },
     { label: `goal to be ${status}` },
@@ -85,7 +86,7 @@ test("an agent asks a person and continues with the answer", async () => {
   const id = await start("Book a room");
   const question = await openQuestion(id);
   assert.deepEqual(question.options, ["Monday", "Friday"]);
-  assert.equal((await app.goal(id)).tasks[0].status, "asking");
+  assert.equal((await getGoal(app, id)).tasks[0].status, "asking");
   assert.equal((await app.api("POST", `/questions/${question.id}/answer`, { answer: "Friday" })).status, 201);
   assert.equal((await waitFor(id, "done")).result, "Booked for Friday");
   assert.equal((await app.api("POST", `/questions/${question.id}/answer`, { answer: "Monday" })).status, 409);
@@ -138,7 +139,7 @@ test("a rejected request becomes a question with a way forward", async () => {
   await app.api("POST", `/questions/${question.id}/answer`, { answer: "Try again" });
   assert.equal((await waitFor(id, "done")).result, "worked");
 
-  const taskId = (await app.goal(id)).tasks[0].id;
+  const taskId = (await getGoal(app, id)).tasks[0].id;
   model.reply = () => finish("second time");
   await app.api("POST", `/tasks/${taskId}/retry`);
   const again = await waitFor(id, "done");
@@ -153,7 +154,7 @@ test("a goal pauses at its token limit and continues when a person allows it", a
   const id = await start("Think hard", { tokenLimit: 1000 });
   const question = await openQuestion(id);
   assert.equal(question.kind, "limit");
-  assert.equal((await app.goal(id)).status, "paused");
+  assert.equal((await getGoal(app, id)).status, "paused");
   await app.api("POST", `/questions/${question.id}/answer`, { answer: "Continue" });
   assert.equal((await waitFor(id, "done")).result, "done thinking");
 });

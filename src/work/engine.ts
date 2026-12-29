@@ -91,13 +91,13 @@ class Shift {
       "UPDATE tasks SET status = 'done', result = ?, problem = NULL, lease = NULL, lease_until = NULL, finished_at = ? WHERE id = ? AND lease = ?",
       result, Date.now(), this.task.id, this.task.lease,
     );
-    if (finished) await advance(this.store, this.goal.id);
+    if (finished) await advance(this.services, this.goal.id);
   }
 
   private async hold(title: string, detail: string) {
     await this.release("ready");
     const paused = await this.store.run("UPDATE goals SET status = 'paused' WHERE id = ? AND status = 'running'", this.goal.id);
-    if (paused) await ask(this.store, { workspace: this.goal.workspace, goal: this.goal.id, kind: "limit", title, detail });
+    if (paused) await ask(this.services, { workspace: this.goal.workspace, goal: this.goal.id, kind: "limit", title, detail });
   }
 
   private async fail(error: unknown) {
@@ -111,7 +111,7 @@ class Shift {
     }
     const failed = await this.store.run("UPDATE tasks SET status = 'failed', lease = NULL, lease_until = NULL WHERE id = ? AND lease = ?", this.task.id, this.task.lease);
     if (!failed) return;
-    await ask(this.store, { workspace: this.goal.workspace, goal: this.goal.id, task: this.task.id, kind: "failure", title: `${this.agent.name} couldn’t finish “${this.task.title}”`, detail: message });
+    await ask(this.services, { workspace: this.goal.workspace, goal: this.goal.id, task: this.task.id, kind: "failure", title: `${this.agent.name} couldn’t finish “${this.task.title}”`, detail: message });
   }
 
   private async saveReply(reply: Reply) {

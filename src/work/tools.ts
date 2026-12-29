@@ -68,7 +68,7 @@ async function askPerson(bench: Bench, call: ToolCall): Promise<Outcome> {
   const asked = await findQuestion(bench, call);
   if (asked) return asked.answer === null ? { kind: "wait" } : answer(asked.answer);
   const { workspace, goal_id, id } = bench.task;
-  await ask(bench.services.store, { workspace, goal: goal_id, task: id, call: call.id, kind: "question", title: question, options });
+  await ask(bench.services, { workspace, goal: goal_id, task: id, call: call.id, kind: "question", title: question, options });
   return { kind: "wait" };
 }
 
@@ -94,7 +94,7 @@ async function useConnection(bench: Bench, call: ToolCall): Promise<Outcome> {
     if (!asked) {
       const { workspace, goal_id, id } = bench.task;
       const title = `Use ${tool.name} in ${connection.name}?`;
-      await ask(bench.services.store, { workspace, goal: goal_id, task: id, call: call.id, kind: "approval", title, detail: JSON.stringify(call.input, null, 2) });
+      await ask(bench.services, { workspace, goal: goal_id, task: id, call: call.id, kind: "approval", title, detail: JSON.stringify(call.input, null, 2) });
       return { kind: "wait" };
     }
     if (asked.answer === null) return { kind: "wait" };

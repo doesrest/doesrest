@@ -2,6 +2,7 @@ import { html, raw } from "hono/html";
 import type { Child, PropsWithChildren } from "hono/jsx";
 import { product } from "../product";
 import { ICONS, type IconName } from "./icons";
+import type { Frame } from "./space";
 
 export interface NavItem {
   label: string;
@@ -20,9 +21,9 @@ export const Wordmark = () => (
   </a>
 );
 
-type PageProps = PropsWithChildren<{ title: string; shell?: "app" | "plain" | "welcome"; path?: string; waiting?: number }>;
+type PageProps = PropsWithChildren<{ title: string; shell?: "app" | "plain" | "welcome"; path?: string; waiting?: number; frame?: Frame }>;
 
-export const Page = ({ title, shell = "app", path = "", waiting = 0, children }: PageProps) => html`<!doctype html>${(
+export const Page = ({ title, shell = "app", path = "", waiting = 0, frame, children }: PageProps) => html`<!doctype html>${(
   <html lang="en">
     <head>
       <meta charset="utf-8" />
@@ -38,31 +39,35 @@ export const Page = ({ title, shell = "app", path = "", waiting = 0, children }:
     </head>
     <body class={shell}>
       <a class="skip" href="#content">Skip to content</a>
-      {shell === "app" && <Sidebar path={path} waiting={waiting} />}
+      {shell === "app" && <Sidebar path={path} waiting={waiting} frame={frame} />}
       <main id="content">{children}</main>
       <div class="toasts" role="status" aria-live="polite" />
     </body>
   </html>
 )}`;
 
-const Sidebar = ({ path, waiting }: { path: string; waiting: number }) => (
+const SignOut = () => (
+  <form method="post" action="/logout">
+    <button class="text-button">
+      <Icon name="log-out" />
+      Sign out
+    </button>
+  </form>
+);
+
+const Sidebar = ({ path, waiting, frame }: { path: string; waiting: number; frame?: Frame }) => (
   <aside class="sidebar">
     <Wordmark />
     <nav aria-label="Main">
-      {product.navigation.map(({ label, href, icon, also = href }) => (
+      {[...product.navigation, ...(frame?.links ?? [])].map(({ label, href, icon, also = href }) => (
         <a href={href} aria-current={path.startsWith(href) || path.startsWith(also) ? "page" : undefined}>
           <Icon name={icon} size={20} />
           <span>{label}</span>
-          {href === "/inbox" && waiting > 0 && <b class="count">{waiting}</b>}
+          {href === product.waitingAt && waiting > 0 && <b class="count">{waiting}</b>}
         </a>
       ))}
     </nav>
-    <form method="post" action="/logout">
-      <button class="text-button">
-        <Icon name="log-out" />
-        Sign out
-      </button>
-    </form>
+    <div class="sidebar-end">{frame?.footer ?? <SignOut />}</div>
   </aside>
 );
 

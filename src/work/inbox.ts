@@ -1,7 +1,6 @@
 import { newId } from "../platform/crypto";
 import { Problem } from "../platform/fields";
-import type { Space } from "../platform/space";
-import type { Store } from "../platform/store";
+import type { Services, Space } from "../platform/space";
 import { DEFAULT_TOKEN_LIMIT, retryTask, skipTask, startGoal, stopGoal } from "./goals";
 import type { Question, QuestionKind } from "./types";
 
@@ -44,13 +43,15 @@ interface NewQuestion {
   options?: string[];
 }
 
-export async function ask(store: Store, question: NewQuestion): Promise<string> {
+export async function ask({ store, tell }: Services, question: NewQuestion): Promise<string> {
   const id = newId("ask");
+  const options = question.options ?? OPTIONS[question.kind];
   await store.run(
     "INSERT INTO questions (id, workspace, goal_id, task_id, call_id, kind, title, detail, options, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     id, question.workspace, question.goal, question.task ?? null, question.call ?? null, question.kind, question.title, question.detail ?? null,
-    JSON.stringify(question.options ?? OPTIONS[question.kind]), Date.now(),
+    JSON.stringify(options), Date.now(),
   );
+  await tell(question.workspace, { type: `question.${question.kind}`, title: question.title, detail: question.detail, path: "/inbox", needsPerson: true, subject: id, options });
   return id;
 }
 
