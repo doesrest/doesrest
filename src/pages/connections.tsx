@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { choice, optional, text } from "../platform/fields";
 import type { App } from "../platform/space";
-import { Button, Card, Head, Icon } from "../platform/ui";
+import { Card, Choice, Head, Icon, IconButton, type Option } from "../platform/ui";
 import { addConnection, getConnection, listConnections, refreshConnection, removeConnection, ruleFor, setRule, toolsOf } from "../work/connections";
 import { addModel, listModels, removeModel } from "../work/models";
 import type { ToolRule } from "../work/types";
@@ -17,7 +17,17 @@ const PROVIDERS = [
   { name: "Ollama", api: "openai", url: "http://localhost:11434/v1" },
 ];
 
-const RULES: Record<ToolRule, string> = { run: "Use freely", ask: "Ask me first", off: "Never" };
+const RULES: (Option & { value: ToolRule })[] = [
+  { value: "run", label: "Allow", icon: "check", tone: "good" },
+  { value: "ask", label: "Ask me first", icon: "hand", tone: "waiting" },
+  { value: "off", label: "Never", icon: "ban", tone: "bad" },
+];
+
+const Legend = () => (
+  <span class="legend">
+    {RULES.map(({ label, icon, tone }) => <span class={`fact ${tone}`}><Icon name={icon} size={14} />{label}</span>)}
+  </span>
+);
 
 connections.get("/connections", async (c) => {
   const space = c.get("space");
@@ -26,20 +36,20 @@ connections.get("/connections", async (c) => {
     c,
     "Connections",
     <div class="narrow">
-      <Head title="Connections" lead="What your agents think with, and what they can use." />
-      <Card title="Models" lead="Agents use the first one unless you choose another." action={<a class="button quiet small" href="/connections/models/new">Add a model</a>}>
+      <Head title="Connections" />
+      <Card title="Models" icon="brain" action={<a class="button quiet small" href="/connections/models/new"><Icon name="plus" size={16} />Add</a>}>
         {models.length > 0 && (
           <ul class="log">
             {models.map(({ id, name, model }) => (
               <li class="between">
                 <span>{name}<span class="muted small">{model}</span></span>
-                <Button action={`/connections/models/${id}/remove`} label="Remove" kind="quiet small" confirm={`Remove ${name}? Agents that use it switch to your first model.`} />
+                <IconButton action={`/connections/models/${id}/remove`} label="Remove" icon="trash-2" tone="bad" confirm={`Remove ${name}? Agents that use it switch to your first model.`} />
               </li>
             ))}
           </ul>
         )}
       </Card>
-      <Card title="Tools" lead="Connect any MCP server. Each tool asks you first until you allow it." action={<a class="button quiet small" href="/connections/new">Add tools</a>}>
+      <Card title="Tools" icon="wrench" action={<a class="button quiet small" href="/connections/new"><Icon name="plus" size={16} />Add</a>}>
         {servers.length > 0 && (
           <ul class="log">
             {servers.map((server) => (
@@ -132,10 +142,10 @@ connections.get("/connections/:id", async (c) => {
     connection.name,
     <div class="narrow">
       <Head title={connection.name} lead={connection.url} back={{ label: "Connections", href: "/connections" }}>
-        <Button action={`${path}/refresh`} label="Refresh" icon="refresh-cw" kind="quiet" />
-        <Button action={`${path}/remove`} label="Remove" icon="trash-2" kind="quiet" confirm={`Disconnect ${connection.name}? Its token is deleted.`} />
+        <IconButton action={`${path}/refresh`} label="Refresh" icon="refresh-cw" />
+        <IconButton action={`${path}/remove`} label="Remove" icon="trash-2" tone="bad" confirm={`Disconnect ${connection.name}? Its token is deleted.`} />
       </Head>
-      <Card title="Tools">
+      <Card title="Tools" icon="wrench" action={<Legend />}>
         <ul class="log">
           {toolsOf(connection).map((tool) => {
             const current = ruleFor(connection, tool.name);
@@ -144,9 +154,7 @@ connections.get("/connections/:id", async (c) => {
                 <span>{tool.name}<span class="muted small">{tool.description}</span></span>
                 <form method="post" action={`${path}/rules`} data-autosave>
                   <input type="hidden" name="tool" value={tool.name} />
-                  <select name="rule" aria-label={`Rule for ${tool.name}`}>
-                    {Object.entries(RULES).map(([rule, label]) => <option value={rule} selected={rule === current}>{label}</option>)}
-                  </select>
+                  <Choice name="rule" label={`Rule for ${tool.name}`} options={RULES} selected={current} compact />
                   <noscript><button class="button small">Save</button></noscript>
                 </form>
               </li>

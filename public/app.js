@@ -110,14 +110,17 @@ document.addEventListener("input", ({ target }) => {
   if (target.form?.dataset.draft && target.matches("textarea")) storage.set(draftKey(target.form), target.value);
 });
 
-function toggleParts(select) {
-  select.form.querySelectorAll("[data-when]").forEach((part) => {
-    part.hidden = !part.dataset.when.split(" ").includes(select.value);
+function toggleParts(group) {
+  const form = group.closest("form");
+  const { value } = form.elements[group.dataset.toggles];
+  form.querySelectorAll("[data-when]").forEach((part) => {
+    part.hidden = !part.dataset.when.split(" ").includes(value);
   });
 }
 
 document.addEventListener("change", ({ target }) => {
-  if (target.dataset.toggles) toggleParts(target);
+  const group = target.closest("[data-toggles]");
+  if (group) toggleParts(group);
   if (target.form && "autosave" in target.form.dataset) target.form.requestSubmit();
 });
 

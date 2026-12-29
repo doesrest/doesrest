@@ -2,10 +2,15 @@ import { Hono } from "hono";
 import { choice, text } from "../platform/fields";
 import { addKey, listKeys, removeKey } from "../platform/keys";
 import type { App } from "../platform/space";
-import { Badge, Button, Card, Head, Snippet, Time } from "../platform/ui";
+import { Badge, Card, Choice, Head, IconButton, Snippet, Time, type Option } from "../platform/ui";
 import { goTo, readForm, show } from "./shared";
 
 export const settings = new Hono<App>();
+
+const SCOPES: Option[] = [
+  { value: "agent", label: "An agent", icon: "bot" },
+  { value: "full", label: "My own code", icon: "code" },
+];
 
 settings.get("/settings", async (c) => {
   const space = c.get("space");
@@ -15,31 +20,25 @@ settings.get("/settings", async (c) => {
     "Settings",
     <div class="narrow">
       <Head title="Settings" />
-      <Card title="Keys" lead="For the API, the SDKs and agents that work elsewhere.">
+      <Card title="Keys" icon="key-round">
         {keys.length > 0 && (
           <ul class="log">
             {keys.map((key) => (
               <li class="between">
                 <span>
-                  {key.name} <Badge tone="calm">{key.scope === "agent" ? "Agent" : "Full"}</Badge>
-                  <span class="muted small">Ends in {key.hint}. {key.used_at ? <>Last used <Time at={key.used_at} /></> : "Not used yet"}</span>
+                  {key.name} {key.scope === "agent" ? <Badge tone="active" icon="bot">Agent</Badge> : <Badge tone="calm" icon="code">Code</Badge>}
+                  <span class="muted small">•••• {key.hint}{key.used_at ? <>, used <Time at={key.used_at} /></> : ""}</span>
                 </span>
-                <Button action={`/settings/keys/${key.id}/remove`} label="Remove" kind="quiet small" confirm={`Remove “${key.name}”? Anything that uses it stops working.`} />
+                <IconButton action={`/settings/keys/${key.id}/remove`} label="Remove" icon="trash-2" tone="bad" confirm={`Remove “${key.name}”? Anything that uses it stops working.`} />
               </li>
             ))}
           </ul>
         )}
         <form method="post" action="/settings/keys" class="stack">
-          <div class="fields">
-            <label>Name<input name="name" required maxlength={60} placeholder="Laptop" /></label>
-            <label>
-              For
-              <select name="scope">
-                <option value="agent">An agent</option>
-                <option value="full">Your own code</option>
-              </select>
-              <small>An agent’s key can’t answer questions or approve tools.</small>
-            </label>
+          <label>Name<input name="name" required maxlength={60} placeholder="Laptop" /></label>
+          <div>
+            <Choice name="scope" label="For" options={SCOPES} />
+            <small class="muted">An agent’s key can’t answer questions or approve tools.</small>
           </div>
           <button class="button">Create key</button>
         </form>

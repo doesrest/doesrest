@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { choice, flag, number, optional, Problem, text } from "../platform/fields";
 import type { App } from "../platform/space";
-import { Badge, Button, Card, Empty, Head, Icon, Snippet, Time } from "../platform/ui";
+import { Badge, Button, Card, Choice, Empty, Head, Icon, IconButton, Snippet, Time, type Option } from "../platform/ui";
 import { addSchedule, DAY_NAMES, describeTiming, listSchedules, receiveWebhook, removeSchedule, runScheduleNow, toggleSchedule, type Timing } from "../work/schedules";
 import type { Schedule } from "../work/types";
 import { goTo, readForm, show } from "./shared";
@@ -11,23 +11,33 @@ export const webhooks = new Hono<App>();
 
 const MAX_PAYLOAD = 64_000;
 
+const STARTS: Option[] = [
+  { value: "hour", label: "Hourly", icon: "timer" },
+  { value: "day", label: "Daily", icon: "sun" },
+  { value: "weekday", label: "Weekdays", icon: "briefcase" },
+  { value: "week", label: "Weekly", icon: "calendar-days" },
+  { value: "webhook", label: "Web request", icon: "webhook" },
+];
+
 const ScheduleCard = ({ schedule }: { schedule: Schedule }) => {
   const path = `/schedules/${schedule.id}`;
   return (
     <Card
       title={schedule.name}
       lead={schedule.timing ? describeTiming(JSON.parse(schedule.timing) as Timing) : "Starts when something arrives at its web address"}
+      icon={schedule.timing ? "clock" : "webhook"}
+      tone={schedule.active ? "good" : "calm"}
       action={<Badge tone={schedule.active ? "good" : "calm"}>{schedule.active ? "On" : "Off"}</Badge>}
     >
       <p class="brief">{schedule.brief}</p>
-      <p class="muted small">
-        {schedule.active && schedule.next_at ? <>Next: <Time at={schedule.next_at} />. </> : null}
-        {schedule.last_at ? <>Last: <Time at={schedule.last_at} />.</> : "Hasn’t run yet."}
+      <p class="facts-line muted small">
+        {schedule.active && schedule.next_at ? <span class="fact" title="Next run"><Icon name="alarm-clock" size={16} /><Time at={schedule.next_at} /></span> : null}
+        {schedule.last_at ? <span class="fact" title="Last run"><Icon name="history" size={16} /><Time at={schedule.last_at} /></span> : null}
       </p>
       <div class="buttons">
         <Button action={`${path}/run`} label="Run now" icon="play" kind="quiet small" />
-        <Button action={`${path}/switch`} label={schedule.active ? "Turn off" : "Turn on"} kind="quiet small" values={{ active: String(!schedule.active) }} />
-        <Button action={`${path}/remove`} label="Remove" kind="quiet small" confirm={`Remove “${schedule.name}”? Goals it already started stay.`} />
+        <Button action={`${path}/switch`} label={schedule.active ? "Turn off" : "Turn on"} icon="power" kind="quiet small" values={{ active: String(!schedule.active) }} />
+        <IconButton action={`${path}/remove`} label="Remove" icon="trash-2" tone="bad" confirm={`Remove “${schedule.name}”? Goals it already started stay.`} />
       </div>
     </Card>
   );
@@ -39,10 +49,10 @@ schedules.get("/schedules", async (c) => {
     c,
     "Schedules",
     <div class="narrow">
-      <Head title="Schedules" lead="Goals that start on their own.">
+      <Head title="Schedules">
         <a class="button" href="/schedules/new"><Icon name="plus" size={16} />Add a schedule</a>
       </Head>
-      {all.length ? all.map((schedule) => <ScheduleCard schedule={schedule} />) : <Empty title="Nothing on repeat yet"><p class="muted">A weekly report or a daily check is a good first one.</p></Empty>}
+      {all.length ? all.map((schedule) => <ScheduleCard schedule={schedule} />) : <Empty title="Nothing on repeat yet" />}
     </div>,
   );
 });
@@ -62,16 +72,7 @@ schedules.get("/schedules/new", (c) =>
           What should get done each time
           <textarea name="brief" rows={5} required maxlength={12_000} />
         </label>
-        <label>
-          Starts
-          <select name="every" data-toggles="when">
-            <option value="day">Every day</option>
-            <option value="weekday">Every weekday</option>
-            <option value="week">Every week</option>
-            <option value="hour">Every hour</option>
-            <option value="webhook">When something arrives at a web address</option>
-          </select>
-        </label>
+        <Choice name="every" label="Starts" options={STARTS} selected="day" toggles />
         <div class="fields" data-when="day weekday week hour">
           <label data-when="week">
             Day

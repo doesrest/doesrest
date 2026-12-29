@@ -82,10 +82,13 @@ export const Head = ({ title, lead, back, children }: PropsWithChildren<{ title:
   </header>
 );
 
-export const Card = ({ title, lead, action, children }: PropsWithChildren<{ title?: Child; lead?: Child; action?: Child }>) => (
+type CardProps = PropsWithChildren<{ title?: Child; lead?: Child; action?: Child; icon?: IconName; tone?: Tone }>;
+
+export const Card = ({ title, lead, action, icon, tone = "calm", children }: CardProps) => (
   <section class="card">
     {title && (
       <header>
+        {icon && <Dot tone={tone} icon={icon} label="" />}
         <div>
           <h2>{title}</h2>
           {lead && <p class="muted">{lead}</p>}
@@ -97,8 +100,8 @@ export const Card = ({ title, lead, action, children }: PropsWithChildren<{ titl
   </section>
 );
 
-export const Empty = ({ title, children }: PropsWithChildren<{ title: string }>) => (
-  <section class="empty">
+export const Empty = ({ title, busy, children }: PropsWithChildren<{ title: string; busy?: boolean }>) => (
+  <section class={busy ? "empty busy-orb" : "empty"}>
     <img src="/orbs/1.webp" alt="" width="72" height="72" />
     <h2>{title}</h2>
     {children}
@@ -109,7 +112,54 @@ export const Orb = ({ look, size = 32 }: { look: number; size?: number }) => <im
 
 export type Tone = "calm" | "active" | "waiting" | "good" | "bad";
 
-export const Badge = ({ tone, children }: PropsWithChildren<{ tone: Tone }>) => <span class={`badge ${tone}`}>{children}</span>;
+export const Badge = ({ tone, icon, children }: PropsWithChildren<{ tone: Tone; icon?: IconName }>) => (
+  <span class={`badge ${tone}`}>
+    {icon && <Icon name={icon} size={14} />}
+    {children}
+  </span>
+);
+
+export const Dot = ({ tone, icon, label, size = 32 }: { tone: Tone; icon: IconName; label: string; size?: number }) => (
+  <span class={`dot ${tone}`} role={label ? "img" : undefined} aria-label={label || undefined} title={label || undefined}>
+    <Icon name={icon} size={size / 2} />
+  </span>
+);
+
+export const IconLink = ({ href, label, icon }: { href: string; label: string; icon: IconName }) => (
+  <a class="icon-button" href={href} aria-label={label} title={label}>
+    <Icon name={icon} />
+  </a>
+);
+
+export const IconButton = ({ action, label, icon, confirm, tone = "" }: { action: string; label: string; icon: IconName; confirm?: string; tone?: "bad" | "" }) => (
+  <form method="post" action={action} data-confirm={confirm}>
+    <button class={`icon-button ${tone}`} aria-label={label} title={label}>
+      <Icon name={icon} />
+    </button>
+  </form>
+);
+
+export interface Option {
+  value: string;
+  label: string;
+  icon: IconName;
+  tone?: Tone;
+}
+
+type ChoiceProps = { name: string; label: string; options: Option[]; selected?: string; compact?: boolean; toggles?: boolean };
+
+export const Choice = ({ name, label, options, selected = options[0]?.value, compact, toggles }: ChoiceProps) => (
+  <fieldset class={compact ? "choice compact" : "choice"} data-toggles={toggles ? name : undefined}>
+    <legend class={compact ? "hidden-label" : undefined}>{label}</legend>
+    {options.map(({ value, label: text, icon, tone = "calm" }) => (
+      <label class={tone} title={compact ? text : undefined}>
+        <input type="radio" name={name} value={value} checked={value === selected} aria-label={compact ? text : undefined} />
+        <Icon name={icon} size={compact ? 16 : 20} />
+        {!compact && <span>{text}</span>}
+      </label>
+    ))}
+  </fieldset>
+);
 
 export const Segments = ({ tones, label }: { tones: Tone[]; label: string }) => (
   <span class="segments" role="img" aria-label={label}>

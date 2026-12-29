@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { choice, optional, text } from "../platform/fields";
 import type { App } from "../platform/space";
-import { Badge, Button, Head, Icon, Orb, Snippet } from "../platform/ui";
+import { Badge, Choice, Head, Icon, IconButton, Orb, Snippet, type Option } from "../platform/ui";
 import { addAgent, editAgent, ensureAgents, getAgent, removeAgent } from "../work/agents";
 import { listModels } from "../work/models";
 import type { Agent, Model } from "../work/types";
@@ -15,6 +15,11 @@ const FIELDS = {
   runner: choice("Where it works", ["hosted", "outside"]),
   model: optional(text("Model")),
 };
+
+const RUNNERS: Option[] = [
+  { value: "hosted", label: "Here, on its own", icon: "cloud" },
+  { value: "outside", label: "On my computer", icon: "laptop" },
+];
 
 interface Load {
   agent_id: string;
@@ -33,7 +38,7 @@ agents.get("/agents", async (c) => {
     c,
     "Agents",
     <>
-      <Head title="Agents" lead="Each one has a job. The planner picks who does what.">
+      <Head title="Agents" >
         <a class="button" href="/agents/new"><Icon name="plus" size={16} />Add an agent</a>
       </Head>
       <ul class="tiles">
@@ -46,9 +51,9 @@ agents.get("/agents", async (c) => {
                 <h2>{agent.name}</h2>
                 <p class="muted">{agent.instructions}</p>
                 <span class="tile-foot">
-                  {agent.runner === "outside" && <Badge tone="calm">Works elsewhere</Badge>}
-                  {load?.open ? <Badge tone="active">{load.open} in progress</Badge> : null}
-                  <span class="muted small">{load?.done ?? 0} done</span>
+                  {agent.runner === "outside" && <Badge tone="calm" icon="laptop">Elsewhere</Badge>}
+                  {load?.open ? <Badge tone="active" icon="loader-circle">{load.open}</Badge> : null}
+                  <Badge tone="good" icon="check">{load?.done ?? 0}</Badge>
                 </span>
               </a>
             </li>
@@ -69,17 +74,7 @@ const AgentForm = ({ action, agent, models }: { action: string; agent?: Agent; m
       Instructions
       <textarea name="instructions" rows={7} required maxlength={12_000} placeholder="What it does, how it works, and what it hands back">{agent?.instructions}</textarea>
     </label>
-    <fieldset>
-      <legend>Where it works</legend>
-      <label class="switch">
-        <input type="radio" name="runner" value="hosted" checked={agent?.runner !== "outside"} />
-        <span>Here, on its own</span>
-      </label>
-      <label class="switch">
-        <input type="radio" name="runner" value="outside" checked={agent?.runner === "outside"} />
-        <span>Elsewhere, such as a coding agent on your computer</span>
-      </label>
-    </fieldset>
+    <Choice name="runner" label="Where it works" options={RUNNERS} selected={agent?.runner} />
     {models.length > 1 && (
       <label>
         Model
@@ -117,7 +112,7 @@ agents.get("/agents/:id", async (c) => {
     agent.name,
     <div class="narrow">
       <Head title={<span class="with-orb"><Orb look={agent.look} size={44} />{agent.name}</span>} back={{ label: "Agents", href: "/agents" }}>
-        <Button action={`/agents/${agent.id}/remove`} label="Remove" icon="trash-2" kind="quiet" confirm={`Remove ${agent.name} from the team? Finished work stays.`} />
+        <IconButton action={`/agents/${agent.id}/remove`} label="Remove" icon="trash-2" tone="bad" confirm={`Remove ${agent.name} from the team? Finished work stays.`} />
       </Head>
       {agent.runner === "outside" && (
         <Snippet

@@ -21,7 +21,9 @@ interface AgentInput {
 export const showAgent = ({ id, name, instructions, runner, model_id, created_at }: Agent) => ({ id, name, instructions, runner, model: model_id, createdAt: created_at });
 
 export const listAgents = ({ store, workspace }: Space) =>
-  store.all<Agent>("SELECT * FROM agents WHERE workspace = ? AND removed_at IS NULL ORDER BY created_at, id", workspace);
+  store.all<Agent>("SELECT * FROM agents WHERE workspace = ? AND removed_at IS NULL ORDER BY created_at, look", workspace);
+
+export const listTeam = ({ store, workspace }: Space) => store.all<Agent>("SELECT * FROM agents WHERE workspace = ?", workspace);
 
 export async function getAgent({ store, workspace }: Space, id: string): Promise<Agent> {
   const agent = await store.first<Agent>("SELECT * FROM agents WHERE id = ? AND workspace = ? AND removed_at IS NULL", id, workspace);

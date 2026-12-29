@@ -2,8 +2,8 @@ import { Hono } from "hono";
 import { flag, list, optional, text } from "../platform/fields";
 import { Markdown } from "../platform/markdown";
 import type { App } from "../platform/space";
-import { Button, Card, Composer, Copy, Empty, Head, Icon, Orb, Segments, Time } from "../platform/ui";
-import { listAgents } from "../work/agents";
+import { Button, Card, Composer, Copy, Empty, Head, Icon, IconButton, IconLink, Orb, Segments, Time } from "../platform/ui";
+import { listAgents, listTeam } from "../work/agents";
 import {
   addGoal, addTask, editTask, getGoal, getTask, listGoals, listRecentTasks, listTasks, needsOf, pauseGoal, removeGoal, removeTask, replanGoal, retryTask, skipTask, startGoal, stopGoal,
 } from "../work/goals";
@@ -11,7 +11,7 @@ import { listQuestions } from "../work/inbox";
 import { listModels } from "../work/models";
 import type { Agent, Goal, Step, Task, ToolCall } from "../work/types";
 import { QuestionCard } from "./inbox";
-import { GoalBadge, goTo, readForm, show, TaskBadge, taskTone } from "./shared";
+import { GoalBadge, GoalDot, goTo, readForm, show, TaskBadge, TaskDot, taskTone } from "./shared";
 
 const IDEAS = [
   "Compare three project management tools for a team of five and recommend one",
@@ -23,20 +23,27 @@ export const goals = new Hono<App>();
 
 const progress = (tasks: Task[]) => `${tasks.filter(({ status }) => status === "done" || status === "skipped").length} of ${tasks.length} tasks done`;
 
-const GoalRow = ({ goal, tasks }: { goal: Goal; tasks: Task[] }) => (
-  <li>
-    <a href={`/goals/${goal.id}`}>
-      <span class="row-title">{goal.title}</span>
-      {tasks.length > 0 && <Segments tones={tasks.map(({ status }) => taskTone(status))} label={progress(tasks)} />}
-      <span class="muted small"><Time at={goal.created_at} /></span>
-      <GoalBadge status={goal.status} needsYou={goal.status === "running" && tasks.some(({ status }) => status === "asking" || status === "failed")} />
-    </a>
-  </li>
-);
+const needsYou = (goal: Goal, tasks: Task[]) => goal.status === "running" && tasks.some(({ status }) => status === "asking" || status === "failed");
+
+const GoalRow = ({ goal, tasks, looks }: { goal: Goal; tasks: Task[]; looks: Map<string, number> }) => {
+  const team = [...new Set(tasks.map(({ agent_id }) => agent_id))].slice(0, 4);
+  return (
+    <li>
+      <a href={`/goals/${goal.id}`}>
+        <GoalDot status={goal.status} needsYou={needsYou(goal, tasks)} />
+        <span class="row-title">{goal.title}</span>
+        <span class="team">{team.map((id) => <Orb look={looks.get(id) ?? 0} size={24} />)}</span>
+        {tasks.length > 0 && <Segments tones={tasks.map(({ status }) => taskTone(status))} label={progress(tasks)} />}
+        <span class="muted small"><Time at={goal.created_at} /></span>
+      </a>
+    </li>
+  );
+};
 
 goals.get("/goals", async (c) => {
   const space = c.get("space");
-  const [all, models] = await Promise.all([listGoals(space), listModels(space)]);
+  const [all, models, team] = await Promise.all([listGoals(space), listModels(space), listTeam(space)]);
+  const looks = new Map(team.map(({ id, look }) => [id, look]));
   const tasks = Map.groupBy(await listRecentTasks(space, all), ({ goal_id }) => goal_id);
   return show(
     c,
@@ -52,13 +59,13 @@ goals.get("/goals", async (c) => {
             </label>
           </Composer>
         ) : (
-          <Card title="Connect a model first" lead="Your agents think with it. Use a key from any provider, or a model on your own computer." action={<a class="button" href="/connections/models/new">Connect a model</a>} />
+          <Card title="Connect a model first" icon="brain" action={<a class="button" href="/connections/models/new">Connect a model</a>} />
         )}
       </header>
       {all.length > 0 && (
         <section data-live>
           <ul class="rows">
-            {all.map((goal) => <GoalRow goal={goal} tasks={tasks.get(goal.id) ?? []} />)}
+            {all.map((goal) => <GoalRow goal={goal} tasks={tasks.get(goal.id) ?? []} looks={looks} />)}
           </ul>
         </section>
       )}
@@ -99,7 +106,7 @@ const Plan = ({ tasks, agents }: { tasks: Task[]; agents: Map<string, Agent> }) 
                 <span class="row-title">{task.title}</span>
                 <span class="muted small">{agent?.name ?? "Removed agent"}</span>
               </span>
-              <TaskBadge status={task.status} />
+              <TaskDot status={task.status} />
             </a>
           );
         })}
@@ -115,8 +122,8 @@ const GoalButtons = ({ goal, tasks }: { goal: Goal; tasks: Task[] }) => {
       {goal.status === "draft" && tasks.length > 0 && <Button action={`${path}/run`} label="Run this plan" icon="play" />}
       {goal.status === "paused" && <Button action={`${path}/run`} label="Continue" icon="play" />}
       {goal.status === "running" && <Button action={`${path}/pause`} label="Pause" icon="pause" kind="quiet" />}
-      {["running", "paused"].includes(goal.status) && <Button action={`${path}/stop`} label="Stop" icon="square" kind="quiet" confirm="Stop this goal for good? Finished results stay." />}
-      {["done", "stopped", "draft"].includes(goal.status) && <Button action={`${path}/delete`} label="Delete" icon="trash-2" kind="quiet" confirm="Delete this goal with its tasks and history? This can’t be undone." />}
+      {["running", "paused"].includes(goal.status) && <IconButton action={`${path}/stop`} label="Stop" icon="circle-stop" confirm="Stop this goal for good? Finished results stay." />}
+      {["done", "stopped", "draft"].includes(goal.status) && <IconButton action={`${path}/delete`} label="Delete" icon="trash-2" tone="bad" confirm="Delete this goal with its tasks and history? This can’t be undone." />}
     </>
   );
 };
@@ -124,7 +131,7 @@ const GoalButtons = ({ goal, tasks }: { goal: Goal; tasks: Task[] }) => {
 goals.get("/goals/:id", async (c) => {
   const space = c.get("space");
   const goal = await getGoal(space, c.req.param("id"));
-  const [tasks, team, questions] = await Promise.all([listTasks(space.store, goal.id), space.store.all<Agent>("SELECT * FROM agents WHERE workspace = ?", space.workspace), listQuestions(space)]);
+  const [tasks, team, questions] = await Promise.all([listTasks(space.store, goal.id), listTeam(space), listQuestions(space)]);
   const agents = new Map(team.map((agent) => [agent.id, agent]));
   const open = questions.filter((question) => question.goal_id === goal.id);
   return show(
@@ -137,18 +144,18 @@ goals.get("/goals/:id", async (c) => {
       {goal.problem && <p class="notice bad">{goal.problem}</p>}
       {open.map((question) => <QuestionCard question={question} back={c.req.path} />)}
       {goal.result && (
-        <Card title="Result" action={<Copy value={goal.result} />}>
+        <Card title="Result" icon="check" tone="good" action={<Copy value={goal.result} />}>
           <Markdown text={goal.result} />
         </Card>
       )}
       <div class="split">
         <section>
           {goal.status === "planning" ? (
-            <Empty title="Making a plan"><p class="muted">This takes a few seconds.</p></Empty>
+            <Empty title="Making a plan" busy />
           ) : tasks.length ? (
             <Plan tasks={tasks} agents={agents} />
           ) : (
-            <Empty title="No tasks yet"><p class="muted">Make the plan again, or add tasks yourself.</p></Empty>
+            <Empty title="No tasks yet"></Empty>
           )}
           {["draft", "running", "paused"].includes(goal.status) && (
             <a class="button quiet" href={`/goals/${goal.id}/add`}><Icon name="plus" size={16} />Add a task</a>
@@ -167,11 +174,11 @@ goals.get("/goals/:id", async (c) => {
             </form>
           )}
           <dl>
-            <dt>Progress</dt>
+            <dt><Icon name="list-checks" size={16} />Progress</dt>
             <dd>{tasks.length ? progress(tasks) : "No tasks yet"}</dd>
-            <dt>Tokens</dt>
+            <dt><Icon name="gauge" size={16} />Tokens</dt>
             <dd>{goal.tokens.toLocaleString("en-US")} of {goal.token_limit.toLocaleString("en-US")}</dd>
-            <dt>Added</dt>
+            <dt><Icon name="calendar" size={16} />Added</dt>
             <dd><Time at={goal.created_at} /></dd>
           </dl>
         </aside>
@@ -314,16 +321,16 @@ goals.get("/tasks/:id", async (c) => {
     task.title,
     <div class="narrow" data-live={task.status === "working" || task.status === "ready" ? "fast" : ""}>
       <Head title={task.title} back={{ label: goal.title, href: `/goals/${goal.id}` }} lead={<><TaskBadge status={task.status} /><span class="who"><Orb look={agent!.look} size={20} />{agent!.name}</span></>}>
-        {isOpen && <a class="button quiet" href={`${path}/edit`}><Icon name="pencil" size={16} />Edit</a>}
+        {isOpen && <IconLink href={`${path}/edit`} label="Edit" icon="pencil" />}
         {isFinished && <Button action={`${path}/retry`} label="Run again" icon="rotate-ccw" kind="quiet" />}
-        {goal.status !== "draft" && isOpen && <Button action={`${path}/skip`} label="Skip" icon="skip-forward" kind="quiet" />}
-        {goal.status === "draft" && <Button action={`${path}/remove`} label="Remove" icon="trash-2" kind="quiet" />}
+        {goal.status !== "draft" && isOpen && <IconButton action={`${path}/skip`} label="Skip" icon="skip-forward" />}
+        {goal.status === "draft" && <IconButton action={`${path}/remove`} label="Remove" icon="trash-2" tone="bad" />}
       </Head>
       {task.problem && task.status !== "done" && <p class="notice bad">{task.problem}</p>}
       {questions.filter((question) => question.task_id === task.id).map((question) => <QuestionCard question={question} back={path} />)}
-      {task.result && <Card title="Result" action={<Copy value={task.result} />}><Markdown text={task.result} /></Card>}
-      <Card title="Brief"><p class="brief">{task.brief}</p></Card>
-      {steps.length > 0 && <Card title="What happened"><ol class="steps">{steps.map((step) => <StepRow step={step} />)}</ol></Card>}
+      {task.result && <Card title="Result" icon="check" tone="good" action={<Copy value={task.result} />}><Markdown text={task.result} /></Card>}
+      <Card title="Brief" icon="file-text"><p class="brief">{task.brief}</p></Card>
+      {steps.length > 0 && <Card title="Steps" icon="route"><ol class="steps">{steps.map((step) => <StepRow step={step} />)}</ol></Card>}
     </div>,
   );
 });
