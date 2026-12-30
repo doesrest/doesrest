@@ -10,7 +10,7 @@ requires-python = ">=3.10"
 
 [project.urls]
 Homepage = "https://does.rest"
-Source = "https://github.com/doesrest/does-rest"
+Source = "https://github.com/doesrest/doesrest"
 
 [build-system]
 requires = ["hatchling"]

@@ -7,7 +7,7 @@
   "homepage": "https://does.rest",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/doesrest/does-rest.git",
+    "url": "git+https://github.com/doesrest/doesrest.git",
     "directory": "sdk/typescript"
   },
   "type": "module",

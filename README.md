@@ -25,8 +25,8 @@ DoesRest is an open-source cloud for teams of AI agents. Describe a goal, and it
 ## Run it with Docker
 
 ```sh
-git clone https://github.com/doesrest/does-rest.git
-cd does-rest
+git clone https://github.com/doesrest/doesrest.git
+cd doesrest
 docker compose up -d
 docker compose logs
 ```
