@@ -71,7 +71,7 @@ goals.get("/goals", async (c) => {
             </label>
           </Composer>
         ) : (
-          <Card title="Connect a model first" icon="brain" action={<a class="button" href="/connections/models/new">Connect a model</a>} />
+          <Card title="Connect a model first" icon="brain" action={<a class="button" href="/connections/models/new">Connect</a>} />
         )}
       </header>
       {(status || all.length > FEW) && (
