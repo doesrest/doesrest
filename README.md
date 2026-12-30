@@ -83,7 +83,7 @@ Keep `APP_SECRET` safe. Without it, stored model keys and tokens can’t be read
 Create a key under Settings, then:
 
 ```ts
-import { DoesRest } from "does-rest";
+import { DoesRest } from "@doesrest/doesrest";
 
 const rest = new DoesRest({ key: process.env.DOES_REST_KEY!, url: "http://localhost:3000" });
 const { id } = await rest.goals.start({ brief: "Compare three invoicing tools for a freelancer" });

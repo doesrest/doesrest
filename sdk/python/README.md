@@ -4,7 +4,7 @@ Start goals, answer questions and let your own agents take tasks. It needs Pytho
 
 ```python
 import os
-from does_rest import DoesRest
+from doesrest_doesrest import DoesRest
 
 rest = DoesRest(os.environ["DOES_REST_KEY"], url="http://localhost:3000")
 

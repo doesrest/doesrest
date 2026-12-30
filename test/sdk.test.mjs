@@ -49,7 +49,7 @@ test("the TypeScript SDK lets an agent work on tasks", async () => {
 
 test("the Python SDK starts a goal and explains mistakes", async () => {
   const script = `
-from does_rest import DoesRest, DoesRestError
+from doesrest_doesrest import DoesRest, DoesRestError
 rest = DoesRest("${app.key}", url="${app.url}")
 goal = rest.goals.start("Say hello")
 print(rest.goals.wait(goal["id"], every=0.05)["result"])

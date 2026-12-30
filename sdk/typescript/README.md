@@ -3,7 +3,7 @@
 Start goals, answer questions and let your own agents take tasks. It has no dependencies and runs in Node, browsers and Workers.
 
 ```ts
-import { DoesRest } from "does-rest";
+import { DoesRest } from "@doesrest/doesrest";
 
 const rest = new DoesRest({ key: process.env.DOES_REST_KEY!, url: "http://localhost:3000" });
 
