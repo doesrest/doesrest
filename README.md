@@ -25,7 +25,7 @@ DoesRest is an open-source cloud for teams of AI agents. Describe a goal, and it
 ## Run it with Docker
 
 ```sh
-git clone https://github.com/mossmont/does-rest.git
+git clone https://github.com/doesrest/does-rest.git
 cd does-rest
 docker compose up -d
 docker compose logs
@@ -37,7 +37,7 @@ Everything lives in one volume. To put it on a domain, set `APP_URL` to the addr
 
 ## Run it without Docker
 
-You need Node 22.13 or newer.
+You need Node 22.19 or newer.
 
 ```sh
 npm ci
