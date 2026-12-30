@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import { ACCESS_KEY, startApp, startModel, until } from "./helpers.mjs";
+import { ACCESS_KEY, listen, startApp, startModel, until } from "./helpers.mjs";
 import { addModel, finish, getGoal, isPlanning, plan } from "./stand-ins.mjs";
 
 let app;
@@ -142,4 +142,31 @@ test("every page opens", async () => {
   const paths = ["/goals", `/goals/${goal.id}`, `/tasks/${tasks[0].id}`, "/inbox", "/agents", "/agents/new", `/agents/${agents[0].id}`, "/schedules", "/schedules/new", "/connections", "/connections/new", "/connections/models/new", "/settings", "/app.css", "/app.js", "/openapi.json"];
   for (const path of paths) assert.equal((await app.get(path)).status, 200, path);
   assert.equal((await app.get("/nothing")).status, 404);
+});
+
+test("choosing a provider and a key lists the models that can work", async () => {
+  const seen = [];
+  const provider = await listen(({ request }) => {
+    seen.push({ path: request.url, key: request.headers.authorization ?? request.headers["x-api-key"] });
+    if (request.headers.authorization === "Bearer wrong-key") return { status: 401 };
+    if (request.method === "POST") return { body: { choices: [{ message: { content: "Ready" } }], usage: { total_tokens: 1 } } };
+    if (request.url.startsWith("/nothing")) return { status: 404 };
+    return { body: { data: [{ id: "old-1", created: 1 }, { id: "text-embedding-3", created: 9 }, { id: "lab/new-2", name: "New 2", created: 5, supported_parameters: ["tools"] }, { id: "lab/no-tools", created: 6, supported_parameters: [] }] } };
+  });
+  const list = async (values) => (await app.post("/connections/models/available", { provider: "other", api: "openai", url: provider.url, ...values })).json();
+
+  assert.deepEqual((await list({ key: "right-key" })).models, [{ id: "lab/new-2", name: "New 2" }, { id: "old-1", name: "old-1" }]);
+  assert.deepEqual((await list({ key: "wrong-key" })).error, { message: "The provider refused this key.", field: "key" });
+  assert.deepEqual((await list({ key: "right-key", url: `${provider.url}/nothing` })).models, []);
+  assert.equal((await list({ api: "anthropic", key: "right-key" })).models.length, 2);
+  assert.deepEqual(seen.at(-1), { path: "/models?limit=1000", key: "right-key" });
+
+  assert.equal((await app.post("/connections/models", { provider: "other", api: "openai", url: provider.url, key: "right-key" })).status, 400);
+  assert.equal((await app.post("/connections/models", { provider: "other", api: "openai", url: provider.url, key: "right-key", model: "lab/new-2" })).status, 303);
+  await list({});
+  assert.equal(seen.at(-1).key, "Bearer right-key", "a saved key works again for the same address");
+  await list({ url: `${provider.url}/nothing` });
+  assert.equal(seen.at(-1).key, undefined, "but never for another one");
+  assert.ok((await (await app.get("/connections")).text()).includes("new-2"));
+  await provider.close();
 });

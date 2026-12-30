@@ -1,21 +1,29 @@
 import { Hono } from "hono";
-import { choice, optional, text } from "../platform/fields";
+import { choice, optional, Problem, text } from "../platform/fields";
 import { goTo, readForm, show } from "../platform/page";
-import type { App } from "../platform/space";
+import type { App, Ctx } from "../platform/space";
 import { Card, Choice, Head, Icon, IconButton, type Option } from "../platform/ui";
 import { addConnection, getConnection, listConnections, refreshConnection, removeConnection, ruleFor, setRule, toolsOf } from "../work/connections";
-import { addModel, listModels, removeModel } from "../work/models";
+import { addModel, findModels, listModels, PROVIDERS, removeModel } from "../work/models";
 import type { ToolRule } from "../work/types";
 
 export const connections = new Hono<App>();
 
-const PROVIDERS = [
-  { name: "OpenAI", api: "openai", url: "https://api.openai.com/v1" },
-  { name: "Anthropic", api: "anthropic", url: "https://api.anthropic.com/v1" },
-  { name: "OpenRouter", api: "openai", url: "https://openrouter.ai/api/v1" },
-  { name: "Mistral", api: "openai", url: "https://api.mistral.ai/v1" },
-  { name: "Ollama", api: "openai", url: "http://localhost:11434/v1" },
-];
+const MODEL = {
+  provider: optional(text("Provider", { max: 40 })),
+  name: optional(text("Name", { max: 80 })),
+  api: optional(choice("Format", ["openai", "anthropic"])),
+  url: optional(text("Address")),
+  model: optional(text("Model", { max: 200 })),
+  key: optional(text("Key", { max: 4000 })),
+};
+
+async function readModel(c: Ctx) {
+  const { provider: id, api, url, ...rest } = await readForm(c, MODEL);
+  const provider = PROVIDERS.find((candidate) => candidate.id === id);
+  if (!provider && !url) throw new Problem(400, "Address is missing.", "url");
+  return { ...rest, api: provider?.api ?? api ?? "openai", url: provider?.url ?? url! };
+}
 
 const RULES: (Option & { value: ToolRule })[] = [
   { value: "run", label: "Allow", icon: "check", tone: "good" },
@@ -42,7 +50,7 @@ connections.get("/connections", async (c) => {
           <ul class="log">
             {models.map(({ id, name, model }) => (
               <li class="between">
-                <span>{name}<span class="muted small">{model}</span></span>
+                <span>{name}{name !== model && <span class="muted small">{model}</span>}</span>
                 <IconButton action={`/connections/models/${id}/remove`} label="Remove" icon="trash-2" tone="bad" confirm={`Remove ${name}? Agents that use it switch to your first model.`} />
               </li>
             ))}
@@ -62,21 +70,27 @@ connections.get("/connections", async (c) => {
   );
 });
 
-connections.get("/connections/models/new", (c) =>
-  show(
+connections.get("/connections/models/new", async (c) => {
+  const space = c.get("space");
+  const providers = PROVIDERS.filter(({ url }) => space.privateNetwork || url.startsWith("https:"));
+  const saved = new Set((await listModels(space)).filter(({ sealed_key }) => sealed_key).map(({ url }) => url));
+  return show(
     c,
     "Add a model",
     <div class="narrow">
-      <Head title="Add a model" lead="We send one short message to check that it works." back={{ label: "Connections", href: "/connections" }} />
-      <form method="post" action="/connections/models" class="card stack">
-        <fieldset>
-          <legend>Fill in for</legend>
+      <Head title="Add a model" back={{ label: "Connections", href: "/connections" }} />
+      <form method="post" action="/connections/models" class="card stack" data-model-form="/connections/models/available">
+        <fieldset data-toggles="provider">
+          <legend>Provider</legend>
           <div class="chips">
-            {PROVIDERS.map(({ name, api, url }) => <button type="button" data-fill={JSON.stringify({ name, api, url })}>{name}</button>)}
+            {providers.map(({ id, name, url, keys }, index) => (
+              <label class="chip"><input type="radio" name="provider" value={id} checked={!index} data-keys={keys} data-saved={saved.has(url) ? "" : undefined} data-open={url.startsWith("http:") ? "" : undefined} />{name}</label>
+            ))}
+            <label class="chip"><input type="radio" name="provider" value="other" data-open="" />Other</label>
           </div>
         </fieldset>
-        <div class="fields">
-          <label>Name<input name="name" required maxlength={40} placeholder="OpenAI" /></label>
+        <div class="fields" data-when="other" hidden>
+          <label>Address<input name="url" type="url" placeholder="https://example.com/v1" /></label>
           <label>
             Speaks
             <select name="api">
@@ -85,26 +99,26 @@ connections.get("/connections/models/new", (c) =>
             </select>
           </label>
         </div>
-        <label>Address<input name="url" type="url" required placeholder="https://api.openai.com/v1" /></label>
-        <label>Model<input name="model" required maxlength={120} autocomplete="off" spellcheck={false} /></label>
-        <label>Key<input name="key" type="password" autocomplete="off" /><small>Stored encrypted. Leave it empty for a model on your own computer.</small></label>
+        <label>Key<input name="key" type="password" autocomplete="off" spellcheck={false} /><small data-key-hint>Stored encrypted.</small></label>
+        <div class="combobox">
+          <label for="model">Model</label>
+          <input id="model" name="model" required maxlength={200} autocomplete="off" autocapitalize="none" spellcheck={false} />
+          <ul id="models" role="listbox" aria-label="Models" hidden />
+          <small data-model-hint role="status" />
+        </div>
+        <input type="hidden" name="name" />
         <button class="button">Add model</button>
       </form>
     </div>,
-  ),
-);
+  );
+});
+
+connections.post("/connections/models/available", async (c) => c.json({ models: await findModels(c.get("space"), await readModel(c)) }));
 
 connections.post("/connections/models", async (c) => {
-  const model = await addModel(
-    c.get("space"),
-    await readForm(c, {
-      name: text("Name", { max: 40 }),
-      api: choice("Format", ["openai", "anthropic"]),
-      url: text("Address"),
-      model: text("Model", { max: 120 }),
-      key: optional(text("Key", { max: 4000 })),
-    }),
-  );
+  const { model: id, ...input } = await readModel(c);
+  if (!id) throw new Problem(400, "Choose a model.", "model");
+  const model = await addModel(c.get("space"), { ...input, model: id });
   return goTo(c, "/goals", `${model.name} works. Start your first goal.`);
 });
 

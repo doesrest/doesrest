@@ -54,7 +54,7 @@ async function post(url: string, headers: Record<string, string>, body: unknown)
 }
 
 async function askOpenAi(model: Model, key: string | null, { system, messages, tools }: Request): Promise<Reply> {
-  const answer = await post(`${model.url}/chat/completions`, key ? { Authorization: `Bearer ${key}` } : {}, {
+  const answer = await post(`${model.url}/chat/completions`, headersFor("openai", key), {
     model: model.model,
     messages: [
       { role: "system", content: system },
@@ -95,8 +95,7 @@ function toAnthropicMessages(messages: Message[]) {
 }
 
 async function askAnthropic(model: Model, key: string | null, { system, messages, tools }: Request): Promise<Reply> {
-  const headers = { "anthropic-version": "2023-06-01", ...(key && { "x-api-key": key }) };
-  const answer = await post(`${model.url}/messages`, headers, {
+  const answer = await post(`${model.url}/messages`, headersFor("anthropic", key), {
     model: model.model,
     max_tokens: MAX_OUTPUT,
     system,
@@ -116,6 +115,72 @@ export async function askModel(services: Services, model: Model, request: Reques
   return model.api === "openai" ? askOpenAi(model, key, request) : askAnthropic(model, key, request);
 }
 
+interface Provider {
+  id: string;
+  name: string;
+  api: Model["api"];
+  url: string;
+  keys?: string;
+  keyCheck?: string;
+}
+
+export const PROVIDERS: Provider[] = [
+  { id: "openai", name: "OpenAI", api: "openai", url: "https://api.openai.com/v1", keys: "https://platform.openai.com/api-keys" },
+  { id: "anthropic", name: "Anthropic", api: "anthropic", url: "https://api.anthropic.com/v1", keys: "https://console.anthropic.com/settings/keys" },
+  { id: "openrouter", name: "OpenRouter", api: "openai", url: "https://openrouter.ai/api/v1", keys: "https://openrouter.ai/settings/keys", keyCheck: "/key" },
+  { id: "mistral", name: "Mistral", api: "openai", url: "https://api.mistral.ai/v1", keys: "https://console.mistral.ai/api-keys" },
+  { id: "ollama", name: "Ollama", api: "openai", url: "http://localhost:11434/v1" },
+];
+
+const LIST_TIMEOUT = 20_000;
+const CANT_WORK = /embed|whisper|tts|dall-e|image|moderation|audio|realtime|transcribe|speech|sora|veo|babbage|davinci|rerank|\bocr\b/i;
+
+interface Listed {
+  id: string;
+  name?: string;
+  display_name?: string;
+  created?: number;
+  supported_parameters?: string[];
+  capabilities?: { completion_chat?: boolean; function_calling?: boolean };
+}
+
+const canWork = ({ id, supported_parameters: parameters, capabilities }: Listed) =>
+  !CANT_WORK.test(id) && (!parameters || parameters.includes("tools")) && capabilities?.completion_chat !== false && capabilities?.function_calling !== false;
+
+const headersFor = (api: Model["api"], key: string | null): Record<string, string> =>
+  api === "openai" ? (key ? { Authorization: `Bearer ${key}` } : {}) : { "anthropic-version": "2023-06-01", ...(key && { "x-api-key": key }) };
+
+const cleanAddress = (space: Space, url: string) => webAddress(url, space).href.replace(/\/+$/, "");
+
+async function sealedKeyFor(space: Space, url: string, key?: string): Promise<string | null> {
+  if (key) return seal(space.secret, key);
+  const saved = await space.store.first<{ sealed_key: string }>("SELECT sealed_key FROM models WHERE workspace = ? AND url = ? AND sealed_key IS NOT NULL ORDER BY created_at DESC LIMIT 1", space.workspace, url);
+  return saved?.sealed_key ?? null;
+}
+
+export async function findModels(space: Space, input: { api: Model["api"]; url: string; key?: string }): Promise<{ id: string; name: string }[]> {
+  const url = cleanAddress(space, input.url);
+  const sealed = await sealedKeyFor(space, url, input.key);
+  const headers = headersFor(input.api, sealed && (await unseal(space.secret, sealed)));
+  const read = async (path: string) => {
+    const response = await fetch(url + path, { redirect: "manual", signal: AbortSignal.timeout(LIST_TIMEOUT), headers }).catch(() => {
+      throw new Problem(502, "This provider doesn’t answer. Try again in a moment.");
+    });
+    if (response.status === 401 || response.status === 403) throw new Problem(400, sealed ? "The provider refused this key." : "This provider needs a key.", "key");
+    if (response.status === 429 || response.status >= 500) throw new Problem(502, "This provider is busy. Try again in a moment.");
+    return response.ok ? ((await response.json().catch(() => null)) as { data?: Listed[] } | null) : null;
+  };
+
+  const check = PROVIDERS.find((provider) => provider.url === url)?.keyCheck;
+  if (check) await read(check);
+  const answer = await read(input.api === "anthropic" ? "/models?limit=1000" : "/models");
+  const listed = Array.isArray(answer?.data) ? answer.data.filter((model) => typeof model?.id === "string") : [];
+  return listed
+    .filter(canWork)
+    .sort((one, other) => (other.created ?? 0) - (one.created ?? 0))
+    .map(({ id, name, display_name }) => ({ id, name: display_name ?? name ?? id }));
+}
+
 export const listModels = ({ store, workspace }: Space) => store.all<Model>("SELECT * FROM models WHERE workspace = ? ORDER BY created_at", workspace);
 
 export async function pickModel(services: Services, workspace: string, id: string | null): Promise<Model> {
@@ -126,16 +191,16 @@ export async function pickModel(services: Services, workspace: string, id: strin
   return model;
 }
 
-export async function addModel(space: Space, input: { name: string; api: Model["api"]; url: string; model: string; key?: string }) {
-  const url = webAddress(input.url, space).href.replace(/\/+$/, "");
+export async function addModel(space: Space, input: { name?: string; api: Model["api"]; url: string; model: string; key?: string }) {
+  const url = cleanAddress(space, input.url);
   const model: Model = {
     id: newId("model"),
     workspace: space.workspace,
-    name: input.name,
+    name: input.name ?? input.model.split("/").at(-1)!,
     api: input.api,
     url,
     model: input.model,
-    sealed_key: input.key ? await seal(space.secret, input.key) : null,
+    sealed_key: await sealedKeyFor(space, url, input.key),
     created_at: Date.now(),
   };
   await askModel(space, model, { system: "Answer with one word.", messages: [{ role: "user", text: "Say ready." }], tools: [] });
