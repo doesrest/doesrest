@@ -41,9 +41,20 @@ const GoalRow = ({ goal, tasks, looks }: { goal: Goal; tasks: Task[]; looks: Map
   );
 };
 
+const FILTERS = [
+  { label: "All" },
+  { status: "running", label: "Running", icon: "loader-circle" },
+  { status: "draft", label: "To review", icon: "eye" },
+  { status: "done", label: "Done", icon: "check" },
+] as const;
+
+const FEW = 5;
+
 goals.get("/goals", async (c) => {
   const space = c.get("space");
-  const [all, models, team] = await Promise.all([listGoals(space), listModels(space), listTeam(space)]);
+  const filter = FILTERS.find((candidate) => "status" in candidate && candidate.status === c.req.query("status"));
+  const status = filter && "status" in filter ? filter.status : undefined;
+  const [all, models, team] = await Promise.all([listGoals(space, { status }), listModels(space), listTeam(space)]);
   const looks = new Map(team.map(({ id, look }) => [id, look]));
   const tasks = Map.groupBy(await listRecentTasks(space, all), ({ goal_id }) => goal_id);
   return show(
@@ -63,6 +74,15 @@ goals.get("/goals", async (c) => {
           <Card title="Connect a model first" icon="brain" action={<a class="button" href="/connections/models/new">Connect a model</a>} />
         )}
       </header>
+      {(status || all.length > FEW) && (
+        <nav class="chips links" aria-label="Filter">
+          {FILTERS.map((option) => {
+            const value = "status" in option ? option.status : undefined;
+            return <a href={value ? `/goals?status=${value}` : "/goals"} aria-current={value === status ? "true" : undefined}>{"icon" in option && <Icon name={option.icon} size={14} />}{option.label}</a>;
+          })}
+        </nav>
+      )}
+      {status && !all.length && <Empty title="No goals here" />}
       {all.length > 0 && (
         <section data-live>
           <ul class="rows">

@@ -1071,7 +1071,7 @@ textarea:focus {
 
 .log span > .small,
 .log a > .small,
-.log li > .small {
+.log li > .small:not(.button, .between) {
   display: block;
   overflow-wrap: anywhere;
 }
@@ -1591,6 +1591,50 @@ blockquote {
   fill: #a82c40;
 }
 
+.moments {
+  display: grid;
+  grid-template-columns: 18rem minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.moments ol {
+  gap: 0.125rem;
+  max-height: 32rem;
+  padding: 0.5rem;
+  overflow-y: auto;
+}
+
+.moments li button {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.5rem 0.75rem 0.5rem 0.5rem;
+  border: 0;
+  border-radius: 0.75rem;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.9375rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.moments li button:hover,
+.moments li button[aria-current] {
+  background: var(--wash);
+}
+
+.moments small {
+  color: var(--muted);
+}
+
+.moments .row-title {
+  white-space: nowrap;
+}
+
 .controls {
   display: flex;
   align-items: center;
@@ -1810,6 +1854,14 @@ blockquote {
 
   .legend {
     flex-basis: 100%;
+  }
+
+  .moments {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .moments ol {
+    max-height: 13rem;
   }
 
   .room .composer {
