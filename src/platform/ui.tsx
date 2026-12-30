@@ -71,7 +71,7 @@ const Sidebar = ({ path, waiting, frame }: { path: string; waiting: number; fram
     </button>
     <div class="menu" id="menu">
       <nav aria-label="Main">
-        {[...product.navigation, ...(frame?.links ?? [])].map(({ label, href, icon, also = href }) => (
+        {[...product.navigation.slice(0, -1), ...(frame?.links ?? []), ...product.navigation.slice(-1)].map(({ label, href, icon, also = href }) => (
           <a href={href} aria-current={path.startsWith(href) || path.startsWith(also) ? "page" : undefined}>
             <Icon name={icon} size={20} />
             <span>{label}</span>

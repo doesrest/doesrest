@@ -69,6 +69,7 @@ async function submit(form, button) {
       if (response.url === location.href) return location.reload();
       return location.assign(response.url);
     }
+    if (response.headers.get("content-type")?.includes("application/json")) return location.assign((await response.json()).next);
     const page = new DOMParser().parseFromString(await response.text(), "text/html");
     document.querySelector("main").replaceWith(page.querySelector("main"));
     document.title = page.title;
@@ -82,6 +83,7 @@ async function submit(form, button) {
 }
 
 document.addEventListener("submit", (event) => {
+  if ("native" in event.target.dataset) return;
   event.preventDefault();
   submit(event.target, event.submitter);
 });

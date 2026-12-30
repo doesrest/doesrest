@@ -14,5 +14,5 @@ export { work } from "./work/engine";
 
 const start = new Hono<App>().get("/", (c) => c.redirect("/goals"));
 
-export const createApp = (access: Access) =>
-  createServer({ access, api: apiActions, tools: agentTools, open: webhooks, pages: [start, goals, inbox, agents, schedules, connections], waiting: countOpen });
+export const createApp = (access: Access, more: Hono<App>[] = []) =>
+  createServer({ access, api: apiActions, tools: agentTools, open: webhooks, pages: [start, goals, inbox, agents, schedules, connections, ...more], waiting: countOpen });
